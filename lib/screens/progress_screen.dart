@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:calorize/services/database_service.dart';
-import 'package:calorize/utils/macro_calculator.dart';
+import 'package:calorize/widgets/recalculate_sheet.dart';
 import 'package:calorize/data/models/user_profile.dart';
 import 'package:calorize/data/models/daily_stat.dart';
 import 'package:calorize/widgets/progress/weight_card.dart';
@@ -89,12 +89,16 @@ class _ProgressScreenState extends State<ProgressScreen> {
               onPressed: () async {
                 double weightToSave = isMetric ? enteredValue : enteredValue / 2.20462;
 
-                await DatabaseService().logWeight(weightToSave);
-                if (mounted) {
-                  Navigator.pop(context);
-                  await _loadData();
-                  _checkGoalReached();
+                if (weightToSave < 20 || weightToSave > 500) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Enter a valid weight')),
+                  );
+                  return;
                 }
+                Navigator.pop(context);
+                await DatabaseService().logWeight(weightToSave);
+                await _loadData();
+                _checkGoalReached();
               },
               child: const Text('Save'),
             ),
@@ -105,15 +109,16 @@ class _ProgressScreenState extends State<ProgressScreen> {
   }
 
   Future<void> _checkGoalReached() async {
-    if (_userProfile == null || _userProfile!.targetWeight == null) return;
-
-    final profile = _userProfile!;
+    final profile = _userProfile;
+    if (profile == null) return;
     final currentWeight = profile.weight ?? 0;
-    final targetWeight = profile.targetWeight!;
+    final targetWeight = profile.targetWeight;
     final goalType = profile.goalType;
 
     bool reached = false;
-    if (goalType == 'lose') {
+    if (targetWeight == null) {
+      reached = false;
+    } else if (goalType == 'lose') {
       reached = currentWeight <= targetWeight;
     } else if (goalType == 'gain') {
       reached = currentWeight >= targetWeight;
@@ -121,8 +126,11 @@ class _ProgressScreenState extends State<ProgressScreen> {
       reached = (currentWeight - targetWeight).abs() <= 0.5;
     }
 
-    if (reached && mounted) {
+    if (!mounted) return;
+    if (reached) {
       _showGoalReachedDialog();
+    } else {
+      offerRecalculation(context, profile, onSaved: _loadData);
     }
   }
 
@@ -178,7 +186,10 @@ class _ProgressScreenState extends State<ProgressScreen> {
                   iconColor: Colors.blue,
                   title: 'Continue Current Plan',
                   description: 'Keep your current goal type. No changes to your targets.',
-                  onTap: () => Navigator.pop(ctx),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    offerRecalculation(context, profile, onSaved: _loadData);
+                  },
                 ),
                 const SizedBox(height: 12),
                 _buildGoalOption(
@@ -187,7 +198,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
                   iconColor: Colors.green,
                   title: 'Switch to Maintain',
                   description: 'Set your goal to maintain your current weight.',
-                  onTap: () => _switchGoal(ctx, 'maintain', currentWeight),
+                  onTap: () => _switchGoal(ctx, 'maintain'),
                 ),
                 const SizedBox(height: 12),
                 _buildGoalOption(
@@ -196,7 +207,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
                   iconColor: Colors.orange,
                   title: 'Switch to Gain',
                   description: 'Set a new goal to build muscle and gain weight.',
-                  onTap: () => _switchGoal(ctx, 'gain', currentWeight),
+                  onTap: () => _switchGoal(ctx, 'gain'),
                 ),
                 SafeArea(
                   top: false,
@@ -273,50 +284,21 @@ class _ProgressScreenState extends State<ProgressScreen> {
     );
   }
 
-  Future<void> _switchGoal(BuildContext ctx, String newGoalType, double currentWeight) async {
+  Future<void> _switchGoal(BuildContext ctx, String newGoalType) async {
     final db = DatabaseService();
     final profile = await db.getUserProfile();
     if (profile == null) return;
 
-    profile.goalType = newGoalType;
-    if (newGoalType == 'maintain') {
-      profile.targetWeight = currentWeight;
-    } else if (newGoalType == 'gain') {
-      profile.targetWeight = currentWeight + 3.0;
-    }
-
-    // Recalculate TDEE for the new goal type
-    if (profile.dob != null &&
-        profile.weight != null &&
-        profile.height != null &&
-        profile.gender != null &&
-        profile.activityLevel != null) {
-      final age = MacroCalculator.calculateAge(profile.dob!);
-      final bmr = MacroCalculator.calculateBMR(
-        weightKg: profile.weight!,
-        heightCm: profile.height!,
-        age: age,
-        gender: profile.gender!,
-      );
-      final tdee = MacroCalculator.calculateTDEE(
-        bmr: bmr,
-        activityLevel: profile.activityLevel!,
-      );
-      profile.tdeeGoal = MacroCalculator.calculateDailyTarget(
-        tdee: tdee,
-        goalType: newGoalType,
-        weightLossRate: profile.weightLossRate ?? 0.5,
-      );
-    }
-
+    profile.targetWeight = null; // The old target has been reached.
+    profile.setGoalType(newGoalType);
     await db.isar.writeTxn(() async {
       await db.isar.userProfiles.put(profile);
     });
 
-    if (mounted) {
-      Navigator.pop(ctx);
-      _loadData();
-    }
+    if (ctx.mounted) Navigator.pop(ctx);
+    if (!mounted) return;
+    await RecalculateSheet.show(context);
+    await _loadData();
   }
 
   @override

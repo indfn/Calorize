@@ -87,8 +87,9 @@ class BmiCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 16),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
+          Wrap(
+            crossAxisAlignment: WrapCrossAlignment.end,
+            spacing: 8,
             children: [
               Text(
                 bmi.toStringAsFixed(2),
@@ -98,10 +99,10 @@ class BmiCard extends StatelessWidget {
                   fontWeight: FontWeight.bold,
                 ),
               ),
-              const SizedBox(width: 8),
               Padding(
                 padding: const EdgeInsets.only(bottom: 6),
                 child: Row(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
                       'Your weight is ',
@@ -156,14 +157,19 @@ class BmiCard extends StatelessWidget {
           ),
           const SizedBox(height: 16),
           // Legend
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              _buildLegendItem(context, Colors.lightBlue, 'Underweight'),
-              _buildLegendItem(context, Colors.green, 'Healthy'),
-              _buildLegendItem(context, Colors.orange, 'Overweight'),
-              _buildLegendItem(context, Colors.red, 'Obese'),
-            ],
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                _buildLegendItem(context, Colors.lightBlue, 'Underweight'),
+                _buildLegendItem(context, Colors.green, 'Healthy'),
+                _buildLegendItem(context, Colors.orange, 'Overweight'),
+                _buildLegendItem(context, Colors.red, 'Obese'),
+              ],
+            ),
           ),
         ],
       ),
@@ -172,6 +178,7 @@ class BmiCard extends StatelessWidget {
 
   Widget _buildLegendItem(BuildContext context, Color color, String label) {
     return Row(
+      mainAxisSize: MainAxisSize.min,
       children: [
         Container(
           width: 8,

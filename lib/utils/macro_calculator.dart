@@ -1,4 +1,33 @@
+import 'dart:math';
+import 'package:calorize/data/models/user_profile.dart';
+
 class MacroCalculator {
+  static const diets = ['Balanced', 'Low Carb', 'Low Fat', 'High Protein'];
+
+  /// Losing weight faster than this many calories a day allows is not suggested.
+  static const minLossCalories = 1200;
+
+  /// Daily calories for the person's current details, or null if some are missing.
+  static int? targetFor(UserProfile profile) {
+    if (profile
+        case UserProfile(
+          :final dob?,
+          :final weight?,
+          :final height?,
+          :final gender?,
+          :final activityLevel?,
+          :final goalType?,
+        )) {
+      final bmr = calculateBMR(weightKg: weight, heightCm: height, age: calculateAge(dob), gender: gender);
+      return calculateDailyTarget(
+        tdee: calculateTDEE(bmr: bmr, activityLevel: activityLevel),
+        goalType: goalType,
+        weightLossRate: profile.weightLossRate ?? 0.5,
+      );
+    }
+    return null;
+  }
+
   /// Calculates Basal Metabolic Rate (BMR) using Mifflin-St Jeor Equation
   static int calculateBMR({
     required double weightKg,
@@ -56,7 +85,7 @@ class MacroCalculator {
     int adjustment = ((weightLossRate * 7700) / 7).round();
 
     if (goalType == 'lose') {
-      return tdee - adjustment;
+      return max(tdee - adjustment, min(tdee, minLossCalories));
     } else if (goalType == 'gain') {
       return tdee + adjustment;
     } else {

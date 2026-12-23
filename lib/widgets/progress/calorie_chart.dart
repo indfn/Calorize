@@ -37,42 +37,47 @@ class CalorieChart extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Avg Calories:',
-                  style: TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                Text(
-                  '${avgCals.toInt()} kcal',
-                  style: TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 24,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ],
-            ),
-            // Legend for 7 Days view
-            if (selectedRange == '7 Days')
-              Row(
+        SizedBox(
+          width: double.infinity,
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 12,
+            runSpacing: 8,
+            children: [
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _buildLegendItem(context, MacroColors.protein, 'Protein'),
-                  const SizedBox(width: 8),
-                  _buildLegendItem(context, MacroColors.carbs, 'Carbs'),
-                  const SizedBox(width: 8),
-                  _buildLegendItem(context, MacroColors.fat, 'Fat'),
+                  Text(
+                    'Avg Calories:',
+                    style: TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  Text(
+                    '${avgCals.toInt()} kcal',
+                    style: TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 24,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
                 ],
               ),
-          ],
+              // Legend for 7 Days view
+              if (selectedRange == '7 Days')
+                Wrap(
+                  spacing: 8,
+                  children: [
+                    _buildLegendItem(context, MacroColors.protein, 'Protein'),
+                    _buildLegendItem(context, MacroColors.carbs, 'Carbs'),
+                    _buildLegendItem(context, MacroColors.fat, 'Fat'),
+                  ],
+                ),
+            ],
+          ),
         ),
         const SizedBox(height: 24),
         SizedBox(
@@ -88,6 +93,7 @@ class CalorieChart extends StatelessWidget {
 
   Widget _buildLegendItem(BuildContext context, Color color, String label) {
     return Row(
+      mainAxisSize: MainAxisSize.min,
       children: [
         Container(
           width: 8,

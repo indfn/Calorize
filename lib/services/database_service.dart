@@ -10,6 +10,7 @@ import 'package:calorize/data/models/planned_meal.dart';
 import 'package:calorize/data/models/ai_provider.dart';
 import 'package:calorize/services/background_service.dart';
 import 'package:calorize/services/food_thumbnails.dart';
+import 'package:calorize/utils/macro_calculator.dart';
 import 'package:calorize/utils/meal_plan.dart';
 import 'package:flutter/foundation.dart';
 
@@ -412,7 +413,28 @@ class DatabaseService {
       profile.setDayGoals(days, goal);
       await isar.userProfiles.put(profile);
     });
+    await _onTargetsChanged();
+  }
 
+  /// Saves recalculated targets for [days]. See [UserProfileGoalsExtension.applyTargets].
+  Future<void> applyTargets(Set<int> days, MacroGoal goal, {required String diet}) async {
+    await isar.writeTxn(() async {
+      final profile = await isar.userProfiles.where().findFirst();
+      if (profile == null) return;
+      final micros = MacroCalculator.calculateMacros(
+        targetCalories: goal.tdeeGoal!,
+        weightKg: profile.weight!,
+        goalType: profile.goalType!,
+        gender: profile.gender!,
+        age: MacroCalculator.calculateAge(profile.dob!),
+      );
+      profile.applyTargets(days, goal, diet: diet, fiber: micros['fiber']!, sugar: micros['sugar']!);
+      await isar.userProfiles.put(profile);
+    });
+    await _onTargetsChanged();
+  }
+
+  Future<void> _onTargetsChanged() async {
     // Today's rollover and success depend on today's goal.
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
@@ -564,6 +586,7 @@ class DatabaseService {
         'proteinGoal': profile.proteinGoal,
         'carbsGoal': profile.carbsGoal,
         'fatGoal': profile.fatGoal,
+        'dietPreference': profile.dietPreference,
         'height': profile.height,
         'weight': profile.weight,
         'activityLevel': profile.activityLevel,
@@ -730,6 +753,7 @@ class DatabaseService {
         profile.proteinGoal = (profileData['proteinGoal'] as num?)?.toDouble() ?? profile.proteinGoal;
         profile.carbsGoal = (profileData['carbsGoal'] as num?)?.toDouble() ?? profile.carbsGoal;
         profile.fatGoal = (profileData['fatGoal'] as num?)?.toDouble() ?? profile.fatGoal;
+        profile.dietPreference = profileData['dietPreference'] as String? ?? profile.dietPreference;
         profile.height = (profileData['height'] as num?)?.toDouble() ?? profile.height;
         profile.weight = (profileData['weight'] as num?)?.toDouble() ?? profile.weight;
         profile.activityLevel = profileData['activityLevel'] ?? profile.activityLevel;

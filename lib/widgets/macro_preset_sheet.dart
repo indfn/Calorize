@@ -3,6 +3,17 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:calorize/utils/macro_calculator.dart';
 
+Future<List<Map<String, dynamic>>> loadCustomMacroPresets() async {
+  final saved = (await SharedPreferences.getInstance()).getString('custom_macro_presets');
+  if (saved == null) return [];
+  try {
+    return [for (final preset in json.decode(saved) as List) Map<String, dynamic>.from(preset as Map)];
+  } catch (e) {
+    debugPrint('Error decoding custom presets: $e');
+    return [];
+  }
+}
+
 /// Built-in diet splits plus the presets the person has saved.
 class MacroPresetSheet extends StatefulWidget {
   final int currentCalories;
@@ -34,19 +45,8 @@ class _PresetSheetState extends State<MacroPresetSheet> {
   }
 
   Future<void> _loadCustomPresets() async {
-    final prefs = await SharedPreferences.getInstance();
-    final jsonStr = prefs.getString('custom_macro_presets');
-    if (jsonStr != null) {
-      try {
-        final List<dynamic> decoded = json.decode(jsonStr);
-        if (!mounted) return;
-        setState(() {
-          _customPresets = decoded.map((item) => Map<String, dynamic>.from(item)).toList();
-        });
-      } catch (e) {
-        debugPrint('Error decoding custom presets: $e');
-      }
-    }
+    final presets = await loadCustomMacroPresets();
+    if (mounted) setState(() => _customPresets = presets);
   }
 
   Future<void> _saveCustomPresets() async {
@@ -203,7 +203,7 @@ class _PresetSheetState extends State<MacroPresetSheet> {
             style: TextStyle(fontFamily: 'Inter', fontSize: 14, fontWeight: FontWeight.bold, color: Colors.grey),
           ),
           const SizedBox(height: 8),
-          ...['Balanced', 'Low Carb', 'Low Fat', 'High Protein'].map((diet) {
+          ...MacroCalculator.diets.map((diet) {
             final ratios = MacroCalculator.getRatiosForDiet(diet);
             final p = ((ratios['protein'] ?? 0.27) * 100).round();
             final c = ((ratios['carbs'] ?? 0.49) * 100).round();

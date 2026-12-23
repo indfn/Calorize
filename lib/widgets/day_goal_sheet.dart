@@ -113,21 +113,21 @@ class _DayGoalSheetState extends State<DayGoalSheet> {
             onChanged: (_) => setState(() {}),
           ),
           const SizedBox(height: 20),
-          _MacroSlider(
+          MacroSlider(
             label: 'Protein',
             color: MacroColors.protein,
             percent: _split.protein,
             grams: goal.proteinGoal!,
             onChanged: (value) => setState(() => _split = _split.withProtein(value)),
           ),
-          _MacroSlider(
+          MacroSlider(
             label: 'Carbs',
             color: MacroColors.carbs,
             percent: _split.carbs,
             grams: goal.carbsGoal!,
             onChanged: (value) => setState(() => _split = _split.withCarbs(value)),
           ),
-          _MacroSlider(
+          MacroSlider(
             label: 'Fat',
             color: MacroColors.fat,
             percent: _split.fat,
@@ -146,14 +146,16 @@ class _DayGoalSheetState extends State<DayGoalSheet> {
   }
 }
 
-class _MacroSlider extends StatelessWidget {
+/// One macro's share of the calories, with its weight in grams.
+class MacroSlider extends StatelessWidget {
   final String label;
   final Color color;
   final int percent;
   final double grams;
   final ValueChanged<int> onChanged;
 
-  const _MacroSlider({
+  const MacroSlider({
+    super.key,
     required this.label,
     required this.color,
     required this.percent,

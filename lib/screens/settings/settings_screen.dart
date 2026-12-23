@@ -11,6 +11,8 @@ import 'package:isar/isar.dart';
 import 'package:calorize/services/notification_service.dart';
 import 'package:calorize/screens/onboarding/get_started_screen.dart';
 import 'package:calorize/screens/weekly_plan_screen.dart';
+import 'package:calorize/utils/macro_split.dart';
+import 'package:calorize/widgets/recalculate_sheet.dart';
 import 'package:calorize/widgets/section_card.dart';
 import 'package:calorize/screens/settings/ai_providers_screen.dart';
 
@@ -28,11 +30,6 @@ class SettingsScreen extends StatefulWidget {
 class _SettingsScreenState extends State<SettingsScreen> {
   UserProfile? _userProfile;
   bool _isLoading = true;
-  bool _hasUnsavedChanges = false;
-  int? _suggestedTdee;
-  int? _suggestedProtein;
-  int? _suggestedCarbs;
-  int? _suggestedFat;
 
   @override
   void initState() {
@@ -78,183 +75,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
     });
   }
 
-  Future<void> _updateProfile() async {
-    if (_userProfile == null) return;
-
-    final age = MacroCalculator.calculateAge(_userProfile!.dob!);
-    final bmr = MacroCalculator.calculateBMR(
-      weightKg: _userProfile!.weight!,
-      heightCm: _userProfile!.height!,
-      age: age,
-      gender: _userProfile!.gender!,
-    );
-    final tdee = MacroCalculator.calculateTDEE(
-      bmr: bmr,
-      activityLevel: _userProfile!.activityLevel!,
-    );
-    final dailyTarget = MacroCalculator.calculateDailyTarget(
-      tdee: tdee,
-      goalType: _userProfile!.goalType!,
-      weightLossRate: _userProfile!.weightLossRate ?? 0.5,
-    );
-    
-    // Validate Percentages
-    if (_userProfile!.proteinPercentage <= 0 || _userProfile!.carbsPercentage <= 0 || _userProfile!.fatPercentage <= 0) {
-      final ratios = MacroCalculator.getRatiosForDiet(_userProfile!.dietPreference ?? 'Balanced');
-      _userProfile!.proteinPercentage = ratios['protein']! * 100;
-      _userProfile!.carbsPercentage = ratios['carbs']! * 100;
-      _userProfile!.fatPercentage = ratios['fat']! * 100;
-    }
-
-    final micros = MacroCalculator.calculateMacros(
-      targetCalories: dailyTarget,
-      weightKg: _userProfile!.weight!,
-      goalType: _userProfile!.goalType!,
-      dietPreference: _userProfile!.dietPreference ?? 'Balanced',
-      gender: _userProfile!.gender!,
-      age: age,
-    );
-
-    _userProfile!
-      ..tdeeGoal = dailyTarget
-      ..proteinGoal = (dailyTarget * _userProfile!.proteinPercentage / 100) / 4
-      ..fatGoal = (dailyTarget * _userProfile!.fatPercentage / 100) / 9
-      ..carbsGoal = (dailyTarget * _userProfile!.carbsPercentage / 100) / 4
-      ..fiberGoal = micros['fiber']
-      ..sugarGoal = micros['sugar']
-      ..sodiumGoal = micros['sodium'];
-
-    final isar = DatabaseService().isar;
-    await isar.writeTxn(() async {
-      await isar.userProfiles.put(_userProfile!);
-    });
-
-    setState(() {}); 
-  }
-
   Future<void> _lightSaveProfile() async {
     final isar = DatabaseService().isar;
     await isar.writeTxn(() => isar.userProfiles.put(_userProfile!));
-  }
-
-  bool get _hasCustomDays => _userProfile?.weeklyGoals?.isNotEmpty ?? false;
-
-  void _calculateSuggested() {
-    if (_userProfile == null ||
-        _userProfile!.dob == null ||
-        _userProfile!.weight == null ||
-        _userProfile!.height == null ||
-        _userProfile!.gender == null ||
-        _userProfile!.activityLevel == null) return;
-    final age = MacroCalculator.calculateAge(_userProfile!.dob!);
-    final bmr = MacroCalculator.calculateBMR(
-      weightKg: _userProfile!.weight!,
-      heightCm: _userProfile!.height!,
-      age: age,
-      gender: _userProfile!.gender!,
-    );
-    final tdee = MacroCalculator.calculateTDEE(
-      bmr: bmr,
-      activityLevel: _userProfile!.activityLevel!,
-    );
-    _suggestedTdee = MacroCalculator.calculateDailyTarget(
-      tdee: tdee,
-      goalType: _userProfile!.goalType!,
-      weightLossRate: _userProfile!.weightLossRate ?? 0.5,
-    );
-    final ratios = MacroCalculator.getRatiosForDiet(_userProfile!.dietPreference ?? 'Balanced');
-    _suggestedProtein = ((_suggestedTdee! * ratios['protein']!) / 4).round();
-    _suggestedCarbs = ((_suggestedTdee! * ratios['carbs']!) / 4).round();
-    _suggestedFat = ((_suggestedTdee! * ratios['fat']!) / 9).round();
-  }
-
-  Future<void> _applyRecalculation(BuildContext ctx, {required bool applyToAllDays}) async {
-    final oldTdee = _userProfile?.tdeeGoal ?? _suggestedTdee ?? 2000;
-
-    await _updateProfile();
-
-    if (applyToAllDays && _userProfile?.weeklyGoals != null && _userProfile!.weeklyGoals!.isNotEmpty) {
-      final newTdee = _suggestedTdee ?? oldTdee;
-      if (oldTdee > 0 && oldTdee != newTdee) {
-        final ratio = newTdee / oldTdee;
-        for (final goal in _userProfile!.weeklyGoals!) {
-          if (goal.tdeeGoal != null) {
-            goal
-              ..tdeeGoal = (goal.tdeeGoal! * ratio).round()
-              ..proteinGoal = goal.proteinGoal == null ? null : goal.proteinGoal! * ratio
-              ..carbsGoal = goal.carbsGoal == null ? null : goal.carbsGoal! * ratio
-              ..fatGoal = goal.fatGoal == null ? null : goal.fatGoal! * ratio;
-          }
-        }
-        final isar = DatabaseService().isar;
-        await isar.writeTxn(() => isar.userProfiles.put(_userProfile!));
-      }
-    }
-
-    if (ctx.mounted) Navigator.pop(ctx);
-    setState(() {
-      _hasUnsavedChanges = false;
-      _suggestedTdee = null;
-      _suggestedProtein = null;
-      _suggestedCarbs = null;
-      _suggestedFat = null;
-    });
-  }
-
-  void _showRecalculationSheet() {
-    showModalBottomSheet(
-      context: context,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (ctx) {
-        final scheme = Theme.of(ctx).colorScheme;
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Suggested Goals',
-                  style: TextStyle(fontFamily: 'Inter', fontSize: 20, fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 16),
-                _buildSuggestionRow('Calories', '$_suggestedTdee kcal', scheme),
-                const SizedBox(height: 8),
-                _buildSuggestionRow('Protein', '${_suggestedProtein ?? 0}g', scheme),
-                const SizedBox(height: 8),
-                _buildSuggestionRow('Carbs', '${_suggestedCarbs ?? 0}g', scheme),
-                const SizedBox(height: 8),
-                _buildSuggestionRow('Fat', '${_suggestedFat ?? 0}g', scheme),
-                const SizedBox(height: 24),
-                FilledButton(
-                  onPressed: () => _applyRecalculation(ctx, applyToAllDays: true),
-                  style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
-                  child: Text(_hasCustomDays ? 'Update every day' : 'Use these goals'),
-                ),
-                if (_hasCustomDays) ...[
-                  const SizedBox(height: 8),
-                  OutlinedButton(
-                    onPressed: () => _applyRecalculation(ctx, applyToAllDays: false),
-                    style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(52)),
-                    child: const Text('Keep my custom days'),
-                  ),
-                ],
-                const SizedBox(height: 8),
-                Center(
-                  child: TextButton(
-                    onPressed: () => Navigator.pop(ctx),
-                    child: const Text('Dismiss'),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
   }
 
   void _showCalculationBreakdown(UserProfile p, ColorScheme scheme) {
@@ -282,6 +105,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       weightLossRate: p.weightLossRate ?? 0.5,
     );
 
+    final split = p.defaultSplit;
     final genderAdjustment = p.gender == 'Male' ? '+5' : '-161';
     final activityMultiplier = _activityMultiplierLabel(p.activityLevel!);
     final goalLabel = p.goalType == 'lose'
@@ -369,12 +193,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
                   ],
                   const SizedBox(height: 6),
+                  if (p.goalType == 'lose' && dailyTarget > tdee - adjustment)
+                    _buildBreakdownRow('Minimum', '$dailyTarget kcal/day', s),
                   _buildBreakdownRow('Daily Target', '$dailyTarget kcal/day', s, bold: true),
                   const SizedBox(height: 4),
-                  _buildBreakdownRow('Diet Preference', p.dietPreference ?? 'Balanced', s),
-                  _buildBreakdownRow('Protein', '${p.proteinPercentage.toStringAsFixed(0)}% ÷ 4 kcal/g = ${((dailyTarget * p.proteinPercentage / 100) / 4).toStringAsFixed(0)}g', s),
-                  _buildBreakdownRow('Carbs', '${p.carbsPercentage.toStringAsFixed(0)}% ÷ 4 kcal/g = ${((dailyTarget * p.carbsPercentage / 100) / 4).toStringAsFixed(0)}g', s),
-                  _buildBreakdownRow('Fat', '${p.fatPercentage.toStringAsFixed(0)}% ÷ 9 kcal/g = ${((dailyTarget * p.fatPercentage / 100) / 9).toStringAsFixed(0)}g', s),
+                  _buildBreakdownRow('Diet Preference', p.dietName, s),
+                  _buildBreakdownRow('Protein', '${split.protein}% ÷ 4 kcal/g = ${((dailyTarget * split.protein / 100) / 4).toStringAsFixed(0)}g', s),
+                  _buildBreakdownRow('Carbs', '${split.carbs}% ÷ 4 kcal/g = ${((dailyTarget * split.carbs / 100) / 4).toStringAsFixed(0)}g', s),
+                  _buildBreakdownRow('Fat', '${split.fat}% ÷ 9 kcal/g = ${((dailyTarget * split.fat / 100) / 9).toStringAsFixed(0)}g', s),
                 ]),
                 const SizedBox(height: 20),
                 SizedBox(
@@ -420,16 +246,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
       case 'Extra Active': return 1.93;
       default: return 1.2;
     }
-  }
-
-  Widget _buildSuggestionRow(String label, String value, ColorScheme scheme) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Text(label, style: TextStyle(fontFamily: 'Inter', fontSize: 14, color: scheme.onSurfaceVariant)),
-        Text(value, style: TextStyle(fontFamily: 'Inter', fontSize: 14, fontWeight: FontWeight.w600)),
-      ],
-    );
   }
 
   Widget _buildBreakdownSection(String title, ColorScheme s, {required List<Widget> children}) {
@@ -486,56 +302,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
-  Widget _buildRecalBanner(ColorScheme scheme) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 16),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: scheme.primaryContainer,
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(Icons.auto_awesome, size: 20, color: scheme.primary),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  'Suggested goals available',
-                  style: TextStyle(fontFamily: 'Inter', fontWeight: FontWeight.w600, fontSize: 15),
-                ),
-              ),
-              IconButton(
-                icon: Icon(Icons.close, size: 18),
-                onPressed: () => setState(() => _hasUnsavedChanges = false),
-                visualDensity: VisualDensity.compact,
-              ),
-            ],
-          ),
-          const SizedBox(height: 4),
-          Text(
-            'New goals: $_suggestedTdee cal/day  ·  P${_suggestedProtein ?? 0}g  ·  C${_suggestedCarbs ?? 0}g  ·  F${_suggestedFat ?? 0}g',
-            style: TextStyle(fontFamily: 'Inter', fontSize: 13, color: scheme.onSurfaceVariant),
-          ),
-          const SizedBox(height: 12),
-          Align(
-            alignment: Alignment.centerRight,
-            child: FilledButton.tonal(
-              onPressed: _showRecalculationSheet,
-              child: const Text('View & Apply'),
-            ),
-          ),
-        ],
-      ),
-    );
+  Future<void> _saveDetails() async {
+    await _lightSaveProfile();
+    if (!mounted) return;
+    setState(() {});
+    offerRecalculation(context, _userProfile!, onSaved: _loadProfile);
   }
 
-  Future<void> _saveAndSuggest() async {
-    await _lightSaveProfile();
-    _calculateSuggested();
-    if (mounted) setState(() => _hasUnsavedChanges = true);
+  Future<void> _recalculate() async {
+    if (await RecalculateSheet.show(context)) await _loadProfile();
   }
 
   Widget _buildGoalsSection() {
@@ -583,6 +358,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   Widget _buildProfileSection(bool isMetric) {
     final p = _userProfile!;
+    final target = MacroCalculator.targetFor(p);
     return SectionCard(
       title: 'About you',
       children: [
@@ -591,18 +367,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
           label: 'Goal',
           value: toBeginningOfSentenceCase(p.goalType!),
           onTap: () => _showOptionsPicker('Goal', ['LOSE', 'MAINTAIN', 'GAIN'], (val) async {
-            final newGoal = val.toLowerCase();
-            setState(() {
-              p.goalType = newGoal;
-              final currentWeight = p.weight!;
-              final targetWeight = p.targetWeight ?? currentWeight;
-              if (newGoal == 'maintain' ||
-                  (newGoal == 'lose' && targetWeight > currentWeight) ||
-                  (newGoal == 'gain' && targetWeight < currentWeight)) {
-                p.targetWeight = currentWeight;
-              }
-            });
-            await _saveAndSuggest();
+            setState(() => p.setGoalType(val.toLowerCase()));
+            await _saveDetails();
           }),
         ),
         SettingsRow(
@@ -636,7 +402,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           value: p.gender!,
           onTap: () => _showOptionsPicker('Gender', ['Male', 'Female'], (val) async {
             setState(() => p.gender = val);
-            await _saveAndSuggest();
+            await _saveDetails();
           }),
         ),
         SettingsRow(
@@ -648,28 +414,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ['Sedentary', 'Light', 'Moderate', 'Active', 'Very Active', 'Extra Active'],
             (val) async {
               setState(() => p.activityLevel = val);
-              await _saveAndSuggest();
+              await _saveDetails();
             },
           ),
         ),
         SettingsRow(
           icon: Icons.pie_chart_outline,
           label: 'Diet preference',
-          value: p.dietPreference ?? 'Balanced',
-          onTap: () => _showOptionsPicker(
-            'Diet Preference',
-            ['Balanced', 'Low Fat', 'Low Carb', 'High Protein', 'Custom'],
-            (val) async {
-              setState(() {
-                p.dietPreference = val;
-                final ratios = MacroCalculator.getRatiosForDiet(val);
-                p.proteinPercentage = ratios['protein']! * 100;
-                p.carbsPercentage = ratios['carbs']! * 100;
-                p.fatPercentage = ratios['fat']! * 100;
-              });
-              await _saveAndSuggest();
-            },
-          ),
+          value: p.dietName,
+          onTap: _recalculate,
+        ),
+        SettingsRow(
+          icon: Icons.calculate_outlined,
+          label: 'Recalculate',
+          value: target == null || target == p.tdeeGoal ? null : '${p.tdeeGoal ?? 2000} → $target kcal',
+          onTap: _recalculate,
         ),
       ],
     );
@@ -878,8 +637,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
       body: ListView(
         padding: EdgeInsets.fromLTRB(16, 8, 16, MediaQuery.paddingOf(context).bottom + 24),
         children: [
-          if (_hasUnsavedChanges && _suggestedTdee != null)
-            _buildRecalBanner(Theme.of(context).colorScheme),
           for (final section in [
             _buildGoalsSection(),
             _buildAiSection(),
@@ -1104,12 +861,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             _userProfile!.height = currentCm;
                             _userProfile!.isMetric = isMetric;
                           });
-                          await _lightSaveProfile();
-                          _calculateSuggested();
-                          if (mounted) {
-                            setState(() => _hasUnsavedChanges = true);
-                            Navigator.pop(context);
-                          }
+                          Navigator.pop(context);
+                          await _saveDetails();
                         },
                         child: const Text('Save'),
                       ),
@@ -1184,12 +937,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             _userProfile!.weight = currentKg;
                             _userProfile!.isMetric = isMetric;
                           });
-                          await _lightSaveProfile();
-                          _calculateSuggested();
-                          if (mounted) {
-                            setState(() => _hasUnsavedChanges = true);
-                            Navigator.pop(context);
-                          }
+                          Navigator.pop(context);
+                          await _saveDetails();
                         },
                         child: const Text('Save'),
                       ),
@@ -1317,12 +1066,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             _userProfile!.targetWeight = currentKg;
                             _userProfile!.isMetric = isMetric;
                           });
+                          Navigator.pop(context);
                           await _lightSaveProfile();
-                          _calculateSuggested();
-                          if (mounted) {
-                            setState(() => _hasUnsavedChanges = true);
-                            Navigator.pop(context);
-                          }
                         },
                         child: const Text('Save'),
                       ),
@@ -1426,12 +1171,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     _userProfile!.weightLossRate = currentKg;
                     _userProfile!.isMetric = isMetric;
                   });
-                          await _lightSaveProfile();
-                          _calculateSuggested();
-                          if (mounted) {
-                            setState(() => _hasUnsavedChanges = true);
-                            Navigator.pop(context);
-                          }
+                  Navigator.pop(context);
+                  await _saveDetails();
                 },
                 child: const Text('Save'),
               ),
