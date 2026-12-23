@@ -69,6 +69,32 @@ extension UserProfileGoalsExtension on UserProfile {
     return null;
   }
 
+  bool hasCustomGoal(int dayOfWeek) => getGoalForDay(dayOfWeek) != null;
+
+  /// Gives every day in [days] its own copy of [goal], or puts those days back
+  /// on the default goal when [goal] is null.
+  void setDayGoals(Iterable<int> days, MacroGoal? goal) {
+    final targets = days.toSet();
+    weeklyGoals = [
+      for (final existing in weeklyGoals ?? const <MacroGoal>[])
+        if (!targets.contains(existing.dayOfWeek)) existing,
+      if (goal != null)
+        for (final day in targets)
+          MacroGoal()
+            ..dayOfWeek = day
+            ..tdeeGoal = goal.tdeeGoal
+            ..proteinGoal = goal.proteinGoal
+            ..carbsGoal = goal.carbsGoal
+            ..fatGoal = goal.fatGoal
+            ..proteinPercentage = goal.proteinPercentage
+            ..carbsPercentage = goal.carbsPercentage
+            ..fatPercentage = goal.fatPercentage
+            ..fiberGoal = getGoalForDay(day)?.fiberGoal
+            ..sugarGoal = getGoalForDay(day)?.sugarGoal
+            ..sodiumGoal = getGoalForDay(day)?.sodiumGoal,
+    ];
+  }
+
   int getTdeeGoalForDay(int dayOfWeek) {
     final dayGoal = getGoalForDay(dayOfWeek);
     return dayGoal?.tdeeGoal ?? tdeeGoal ?? 2000;
@@ -77,7 +103,7 @@ extension UserProfileGoalsExtension on UserProfile {
   double getProteinGoalForDay(int dayOfWeek) {
     final dayGoal = getGoalForDay(dayOfWeek);
     if (dayGoal?.proteinGoal != null) return dayGoal!.proteinGoal!;
-    if (proteinGoal != null) return proteinGoal!;
+    if (dayGoal?.tdeeGoal == null && proteinGoal != null) return proteinGoal!;
     
     final baseGoal = getTdeeGoalForDay(dayOfWeek);
     final pct = (dayGoal?.proteinPercentage ?? proteinPercentage) / 100;
@@ -87,7 +113,7 @@ extension UserProfileGoalsExtension on UserProfile {
   double getCarbsGoalForDay(int dayOfWeek) {
     final dayGoal = getGoalForDay(dayOfWeek);
     if (dayGoal?.carbsGoal != null) return dayGoal!.carbsGoal!;
-    if (carbsGoal != null) return carbsGoal!;
+    if (dayGoal?.tdeeGoal == null && carbsGoal != null) return carbsGoal!;
     
     final baseGoal = getTdeeGoalForDay(dayOfWeek);
     final pct = (dayGoal?.carbsPercentage ?? carbsPercentage) / 100;
@@ -97,7 +123,7 @@ extension UserProfileGoalsExtension on UserProfile {
   double getFatGoalForDay(int dayOfWeek) {
     final dayGoal = getGoalForDay(dayOfWeek);
     if (dayGoal?.fatGoal != null) return dayGoal!.fatGoal!;
-    if (fatGoal != null) return fatGoal!;
+    if (dayGoal?.tdeeGoal == null && fatGoal != null) return fatGoal!;
     
     final baseGoal = getTdeeGoalForDay(dayOfWeek);
     final pct = (dayGoal?.fatPercentage ?? fatPercentage) / 100;

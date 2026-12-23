@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 class AddOptionsSheet extends StatelessWidget {
   final VoidCallback onManualEntry;
@@ -46,7 +45,7 @@ class AddOptionsSheet extends StatelessWidget {
                 child: OutlinedButton.icon(
                   onPressed: onBarcodeScan,
                   icon: const Icon(Icons.qr_code_scanner),
-                  label: Text('Barcode', style: GoogleFonts.inter(fontWeight: FontWeight.w600)),
+                  label: Text('Barcode', style: TextStyle(fontFamily: 'Inter', fontWeight: FontWeight.w600)),
                   style: OutlinedButton.styleFrom(
                     padding: const EdgeInsets.symmetric(vertical: 16),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -58,7 +57,7 @@ class AddOptionsSheet extends StatelessWidget {
                 child: FilledButton.icon(
                   onPressed: onAiAnalysis,
                   icon: const Icon(Icons.camera_alt),
-                  label: Text('Analyze Food', style: GoogleFonts.inter(fontWeight: FontWeight.w600)),
+                  label: Text('Analyze Food', style: TextStyle(fontFamily: 'Inter', fontWeight: FontWeight.w600)),
                   style: FilledButton.styleFrom(
                     padding: const EdgeInsets.symmetric(vertical: 16),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),

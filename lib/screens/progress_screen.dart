@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:calorize/services/database_service.dart';
 import 'package:calorize/utils/macro_calculator.dart';
 import 'package:calorize/data/models/user_profile.dart';
@@ -141,7 +140,8 @@ class _ProgressScreenState extends State<ProgressScreen> {
         return AlertDialog(
           title: Text(
             '🎉 Goal Reached!',
-            style: GoogleFonts.inter(
+            style: TextStyle(
+              fontFamily: 'Inter',
               fontSize: 22,
               fontWeight: FontWeight.bold,
               color: scheme.onSurface,
@@ -154,7 +154,8 @@ class _ProgressScreenState extends State<ProgressScreen> {
               children: [
                 Text(
                   "Amazing work! You've reached your target weight of ${displayWeight.toStringAsFixed(1)} $unit!",
-                  style: GoogleFonts.inter(
+                  style: TextStyle(
+                    fontFamily: 'Inter',
                     fontSize: 16,
                     color: scheme.onSurfaceVariant,
                     height: 1.4,
@@ -163,7 +164,8 @@ class _ProgressScreenState extends State<ProgressScreen> {
                 const SizedBox(height: 20),
                 Text(
                   'What would you like to do next?',
-                  style: GoogleFonts.inter(
+                  style: TextStyle(
+                    fontFamily: 'Inter',
                     fontSize: 16,
                     fontWeight: FontWeight.w600,
                     color: scheme.onSurface,
@@ -246,7 +248,8 @@ class _ProgressScreenState extends State<ProgressScreen> {
                 children: [
                   Text(
                     title,
-                    style: GoogleFonts.inter(
+                    style: TextStyle(
+                      fontFamily: 'Inter',
                       fontSize: 15,
                       fontWeight: FontWeight.w600,
                       color: scheme.onSurface,
@@ -255,7 +258,8 @@ class _ProgressScreenState extends State<ProgressScreen> {
                   const SizedBox(height: 2),
                   Text(
                     description,
-                    style: GoogleFonts.inter(
+                    style: TextStyle(
+                      fontFamily: 'Inter',
                       fontSize: 13,
                       color: scheme.onSurfaceVariant,
                     ),
@@ -327,7 +331,8 @@ class _ProgressScreenState extends State<ProgressScreen> {
             children: [
               Text(
                 'Progress',
-                style: GoogleFonts.inter(
+                style: TextStyle(
+                  fontFamily: 'Inter',
                   fontSize: 32,
                   fontWeight: FontWeight.bold,
                   color: Theme.of(context).textTheme.bodyLarge?.color,
@@ -381,7 +386,8 @@ class _ProgressScreenState extends State<ProgressScreen> {
                           ),
                           child: Text(
                             range,
-                            style: GoogleFonts.inter(
+                            style: TextStyle(
+                              fontFamily: 'Inter',
                               fontSize: 14,
                               fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
                               color: isSelected ? Theme.of(context).colorScheme.onPrimary : Theme.of(context).textTheme.bodyMedium?.color,
@@ -439,7 +445,8 @@ class _ProgressScreenState extends State<ProgressScreen> {
                                 ),
                                 child: Text(
                                   range,
-                                  style: GoogleFonts.inter(
+                                  style: TextStyle(
+                                    fontFamily: 'Inter',
                                     fontSize: 12,
                                     fontWeight: FontWeight.w600,
                                     color: isSelected ? Theme.of(context).colorScheme.onPrimary : Theme.of(context).textTheme.bodyMedium?.color,

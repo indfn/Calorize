@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:calorize/data/models/user_profile.dart';
 
 class WeightCard extends StatelessWidget {
@@ -47,7 +46,8 @@ class WeightCard extends StatelessWidget {
           children: [
             Text(
               'My Weight',
-              style: GoogleFonts.inter(
+              style: TextStyle(
+                fontFamily: 'Inter',
                 fontSize: 14,
                 color: Theme.of(context).textTheme.bodyMedium?.color,
                 fontWeight: FontWeight.w500,
@@ -56,7 +56,8 @@ class WeightCard extends StatelessWidget {
             const SizedBox(height: 8),
             Text(
               '${currentWeight.toStringAsFixed(1)} $unit',
-              style: GoogleFonts.inter(
+              style: TextStyle(
+                fontFamily: 'Inter',
                 fontSize: 28,
                 fontWeight: FontWeight.w700,
                 color: Theme.of(context).textTheme.bodyLarge?.color,
@@ -85,7 +86,8 @@ class WeightCard extends StatelessWidget {
             const SizedBox(height: 8),
             Text(
               'Goal ${targetWeight.toStringAsFixed(1)} $unit',
-              style: GoogleFonts.inter(
+              style: TextStyle(
+                fontFamily: 'Inter',
                 fontSize: 14,
                 color: Theme.of(context).textTheme.bodyMedium?.color,
                 fontWeight: FontWeight.w500,
@@ -106,7 +108,8 @@ class WeightCard extends StatelessWidget {
                 ),
                 child: Text(
                   'Log Weight',
-                  style: GoogleFonts.inter(
+                  style: TextStyle(
+                    fontFamily: 'Inter',
                     fontWeight: FontWeight.w600,
                   ),
                 ),

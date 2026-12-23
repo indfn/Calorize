@@ -2,15 +2,19 @@ package com.calorize.app
 
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
 import android.os.Build
 import android.os.Bundle
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import java.io.ByteArrayOutputStream
+import java.nio.ByteBuffer
 
 class MainActivity : FlutterActivity() {
     private val CHANNEL = "com.calorize.app/widget"
     private val THEME_CHANNEL = "com.calorize.app/theme"
+    private val IMAGES_CHANNEL = "com.calorize.app/images"
     private var methodChannel: MethodChannel? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -46,6 +50,18 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
         methodChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL)
 
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, IMAGES_CHANNEL).setMethodCallHandler { call, result ->
+            val pixels = call.argument<ByteArray>("pixels")
+            val size = call.argument<Int>("size")
+            if (call.method != "encodeWebp") {
+                result.notImplemented()
+            } else if (pixels == null || size == null || pixels.size != size * size * 4) {
+                result.error("bad_image", "Expected size * size RGBA pixels", null)
+            } else {
+                result.success(encodeWebp(pixels, size))
+            }
+        }
+
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, THEME_CHANNEL).setMethodCallHandler { call, result ->
             if (call.method == "setThemeMode") {
                 val themeMode = call.argument<String>("themeMode")
@@ -62,6 +78,22 @@ class MainActivity : FlutterActivity() {
                 result.notImplemented()
             }
         }
+    }
+
+    /** Encodes a square of RGBA pixels as a small WebP file. */
+    private fun encodeWebp(pixels: ByteArray, size: Int): ByteArray {
+        val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        bitmap.copyPixelsFromBuffer(ByteBuffer.wrap(pixels))
+        val format = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            Bitmap.CompressFormat.WEBP_LOSSY
+        } else {
+            @Suppress("DEPRECATION")
+            Bitmap.CompressFormat.WEBP
+        }
+        val output = ByteArrayOutputStream()
+        bitmap.compress(format, 75, output)
+        bitmap.recycle()
+        return output.toByteArray()
     }
 
     override fun onDestroy() {

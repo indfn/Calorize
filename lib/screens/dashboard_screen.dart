@@ -1,11 +1,12 @@
 import 'dart:async';
-import 'dart:io';
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:calorize/widgets/date_strip.dart';
 import 'package:calorize/widgets/streak_icon.dart';
 import 'package:isar/isar.dart';
+import 'package:calorize/data/models/planned_meal.dart';
+import 'package:calorize/utils/meal_plan.dart';
+import 'package:calorize/widgets/today_plan_card.dart';
 
 import 'package:calorize/services/database_service.dart';
 import 'package:calorize/services/food_sourcing_service.dart';
@@ -26,90 +27,80 @@ class DashboardScreen extends StatefulWidget {
   State<DashboardScreen> createState() => _DashboardScreenState();
 }
 
-class _DashboardScreenState extends State<DashboardScreen> {
+class _DashboardScreenState extends State<DashboardScreen> with WidgetsBindingObserver {
   int _streak = 0;
   UserProfile? _userProfile;
   DailyStat? _todayStat;
   Map<DateTime, bool> _weeklySuccess = {};
+  List<PlannedMeal> _todayMeals = [];
 
-  StreamSubscription? _dailyStatsSubscription;
+  final _db = DatabaseService();
+  final _subscriptions = <StreamSubscription<void>>[];
+  late Stream<List<FoodLog>> _todayLogs;
+  late DateTime _today;
 
   @override
   void initState() {
     super.initState();
-    _loadStreak();
-    _loadUserProfile();
-    _loadTodayStat();
-    _loadWeeklySuccess();
-    
-    // Listen for changes in daily stats (e.g. when food is logged)
-    _dailyStatsSubscription = DatabaseService().isar.dailyStats.watchLazy().listen((_) {
-      _loadStreak();
-      _loadTodayStat();
-      _loadWeeklySuccess();
-    });
+    WidgetsBinding.instance.addObserver(this);
+    _startDay();
+
+    for (final changes in [
+      _db.isar.dailyStats.watchLazy(),
+      _db.isar.userProfiles.watchLazy(),
+      _db.isar.plannedMeals.watchLazy(),
+    ]) {
+      _subscriptions.add(changes.listen((_) => _refresh()));
+    }
   }
 
   @override
   void dispose() {
-    _dailyStatsSubscription?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    for (final subscription in _subscriptions) {
+      subscription.cancel();
+    }
     super.dispose();
   }
 
-  Future<void> _loadStreak() async {
-    try {
-      final streak = await DatabaseService().getCurrentStreak();
-      if (mounted) {
-        setState(() {
-          _streak = streak;
-        });
-      }
-    } catch (e) {
-      debugPrint('Failed to load streak: $e');
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Coming back after midnight must show the new day.
+    if (state == AppLifecycleState.resumed && _dateToday() != _today) {
+      setState(_startDay);
     }
   }
 
-  Future<void> _loadUserProfile() async {
-    try {
-      final profile = await DatabaseService().getUserProfile();
-      if (mounted) {
-        setState(() {
-          _userProfile = profile;
-        });
-      }
-    } catch (e) {
-      debugPrint('Failed to load user profile: $e');
-    }
+  static DateTime _dateToday() {
+    final now = DateTime.now();
+    return DateTime(now.year, now.month, now.day);
   }
 
-  Future<void> _loadTodayStat() async {
-    try {
-      final now = DateTime.now();
-      final today = DateTime(now.year, now.month, now.day);
-      final stat = await DatabaseService().isar.dailyStats
-          .filter()
-          .dateEqualTo(today)
-          .findFirst();
-      if (mounted) {
-        setState(() {
-          _todayStat = stat;
-        });
-      }
-    } catch (e) {
-      debugPrint('Failed to load today stats: $e');
-    }
+  void _startDay() {
+    _today = _dateToday();
+    _todayLogs = _db.watchTodayFoodLogs();
+    _refresh();
   }
 
-  Future<void> _loadWeeklySuccess() async {
+  Future<void> _refresh() async {
     try {
-      final success = await DatabaseService().getWeeklySuccessStatus();
-      if (mounted) {
-        setState(() {
-          _weeklySuccess = success;
-        });
-      }
+      final (streak, profile, stat, success, plan) = await (
+        _db.getCurrentStreak(),
+        _db.getUserProfile(),
+        _db.isar.dailyStats.where().dateEqualTo(_today).findFirst(),
+        _db.getWeeklySuccessStatus(),
+        _db.getMealPlan(),
+      ).wait;
+      if (!mounted) return;
+      setState(() {
+        _streak = streak;
+        _userProfile = profile;
+        _todayStat = stat;
+        _weeklySuccess = success;
+        _todayMeals = plan.forDay(_today.weekday);
+      });
     } catch (e) {
-      debugPrint('Failed to load weekly success status: $e');
+      debugPrint('Failed to load dashboard: $e');
     }
   }
 
@@ -133,7 +124,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
               const SizedBox(height: 16),
               Text(
                 '$_streak Day Streak!',
-                style: GoogleFonts.inter(
+                style: TextStyle(
+                  fontFamily: 'Inter',
                   fontSize: 24,
                   fontWeight: FontWeight.w700,
                   color: Theme.of(context).textTheme.bodyLarge?.color,
@@ -143,7 +135,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
               Text(
                 'You have maintained a streak of $_streak days.',
                 textAlign: TextAlign.center,
-                style: GoogleFonts.inter(
+                style: TextStyle(
+                  fontFamily: 'Inter',
                   fontSize: 16,
                   color: Theme.of(context).textTheme.bodyMedium?.color,
                 ),
@@ -158,7 +151,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 child: Text(
                   '🔥 Keep logging your meals every day to keep the flame burning! Consistency is key to reaching your goals.',
                   textAlign: TextAlign.center,
-                  style: GoogleFonts.inter(
+                  style: TextStyle(
+                    fontFamily: 'Inter',
                     fontSize: 14,
                     fontWeight: FontWeight.w500,
                     color: Theme.of(context).textTheme.bodyMedium?.color,
@@ -181,7 +175,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   ),
                   child: Text(
                     'Got it!',
-                    style: GoogleFonts.inter(
+                    style: TextStyle(
+                      fontFamily: 'Inter',
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -237,9 +232,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   Future<void> _handleAiAnalysis() async {
     try {
-      final picked = await ImagePicker().pickImage(source: ImageSource.camera);
-      if (picked != null && mounted) {
-        final imageFile = File(picked.path);
+      final imageFile = await FoodSourcingService.pickPhoto(ImageSource.camera);
+      if (imageFile != null && mounted) {
         try {
           await showDialog(
             context: context,
@@ -339,27 +333,36 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 // Rest of the dashboard content will go here
                 const SizedBox(height: 24),
                 StreamBuilder<List<FoodLog>>(
-                  stream: DatabaseService().watchTodayFoodLogs(),
+                  stream: _todayLogs,
                   builder: (context, snapshot) {
                     if (snapshot.hasError) {
                       return Center(
                         child: Text(
                           'Failed to load meals: ${snapshot.error}',
-                          style: GoogleFonts.inter(color: Colors.red),
+                          style: TextStyle(fontFamily: 'Inter', color: Colors.red),
                         ),
                       );
                     }
                     final todayLogs = snapshot.data ?? [];
-                    return DashboardCarousel(
-                      userProfile: _userProfile,
-                      todayLogs: todayLogs,
-                      todayStat: _todayStat,
+                    return Column(
+                      children: [
+                        DashboardCarousel(
+                          userProfile: _userProfile,
+                          todayLogs: todayLogs,
+                          todayStat: _todayStat,
+                        ),
+                        const SizedBox(height: 24),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 24),
+                          child: TodayPlanCard(meals: _todayMeals, todayLogs: todayLogs),
+                        ),
+                      ],
                     );
                   },
                 ),
                 const SizedBox(height: 24),
                 const RecentlyUploadedList(),
-                const SizedBox(height: 24),
+                const SizedBox(height: 96),
               ],
             ),
           ),

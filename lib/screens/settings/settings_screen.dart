@@ -6,15 +6,17 @@ import 'package:calorize/services/database_service.dart';
 import 'package:calorize/data/models/user_profile.dart';
 import 'package:calorize/utils/macro_calculator.dart';
 import 'package:calorize/providers/theme_provider.dart';
+import 'package:intl/intl.dart';
 import 'package:isar/isar.dart';
 import 'package:calorize/services/notification_service.dart';
-import 'package:calorize/screens/settings/weekly_macros_screen.dart';
+import 'package:calorize/screens/onboarding/get_started_screen.dart';
+import 'package:calorize/screens/weekly_plan_screen.dart';
+import 'package:calorize/widgets/section_card.dart';
 import 'package:calorize/screens/settings/ai_providers_screen.dart';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -69,6 +71,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       }
     }
     
+    if (!mounted) return;
     setState(() {
       _userProfile = profile;
       _isLoading = false;
@@ -134,6 +137,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
     await isar.writeTxn(() => isar.userProfiles.put(_userProfile!));
   }
 
+  bool get _hasCustomDays => _userProfile?.weeklyGoals?.isNotEmpty ?? false;
+
   void _calculateSuggested() {
     if (_userProfile == null ||
         _userProfile!.dob == null ||
@@ -174,7 +179,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
         final ratio = newTdee / oldTdee;
         for (final goal in _userProfile!.weeklyGoals!) {
           if (goal.tdeeGoal != null) {
-            goal.tdeeGoal = (goal.tdeeGoal! * ratio).round();
+            goal
+              ..tdeeGoal = (goal.tdeeGoal! * ratio).round()
+              ..proteinGoal = goal.proteinGoal == null ? null : goal.proteinGoal! * ratio
+              ..carbsGoal = goal.carbsGoal == null ? null : goal.carbsGoal! * ratio
+              ..fatGoal = goal.fatGoal == null ? null : goal.fatGoal! * ratio;
           }
         }
         final isar = DatabaseService().isar;
@@ -209,7 +218,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               children: [
                 Text(
                   'Suggested Goals',
-                  style: GoogleFonts.inter(fontSize: 20, fontWeight: FontWeight.bold),
+                  style: TextStyle(fontFamily: 'Inter', fontSize: 20, fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 16),
                 _buildSuggestionRow('Calories', '$_suggestedTdee kcal', scheme),
@@ -220,23 +229,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 const SizedBox(height: 8),
                 _buildSuggestionRow('Fat', '${_suggestedFat ?? 0}g', scheme),
                 const SizedBox(height: 24),
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton(
-                        onPressed: () => _applyRecalculation(ctx, applyToAllDays: false),
-                        child: const Text('Apply to Today'),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: FilledButton(
-                        onPressed: () => _applyRecalculation(ctx, applyToAllDays: true),
-                        child: const Text('Apply to All Days'),
-                      ),
-                    ),
-                  ],
+                FilledButton(
+                  onPressed: () => _applyRecalculation(ctx, applyToAllDays: true),
+                  style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+                  child: Text(_hasCustomDays ? 'Update every day' : 'Use these goals'),
                 ),
+                if (_hasCustomDays) ...[
+                  const SizedBox(height: 8),
+                  OutlinedButton(
+                    onPressed: () => _applyRecalculation(ctx, applyToAllDays: false),
+                    style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+                    child: const Text('Keep my custom days'),
+                  ),
+                ],
                 const SizedBox(height: 8),
                 Center(
                   child: TextButton(
@@ -314,22 +319,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
                 const SizedBox(height: 20),
                 Text('Calculation Breakdown',
-                  style: GoogleFonts.inter(fontSize: 20, fontWeight: FontWeight.bold),
+                  style: TextStyle(fontFamily: 'Inter', fontSize: 20, fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 4),
                 Text('How your numbers are calculated',
-                  style: GoogleFonts.inter(fontSize: 13, color: s.onSurfaceVariant),
+                  style: TextStyle(fontFamily: 'Inter', fontSize: 13, color: s.onSurfaceVariant),
                 ),
                 const SizedBox(height: 20),
                 _buildBreakdownSection('Basal Metabolic Rate (BMR)', s, children: [
                   Text(
                     '10 × weight + 6.25 × height − 5 × age $genderAdjustment',
-                    style: GoogleFonts.inter(fontSize: 12, color: s.onSurfaceVariant, fontStyle: FontStyle.italic),
+                    style: TextStyle(fontFamily: 'Inter', fontSize: 12, color: s.onSurfaceVariant, fontStyle: FontStyle.italic),
                   ),
                   const SizedBox(height: 4),
                   Text(
                     '10 × ${p.weight!.toStringAsFixed(0)} + 6.25 × ${p.height!.toStringAsFixed(0)} − 5 × $age $genderAdjustment',
-                    style: GoogleFonts.inter(fontSize: 12, color: s.onSurfaceVariant),
+                    style: TextStyle(fontFamily: 'Inter', fontSize: 12, color: s.onSurfaceVariant),
                   ),
                   const SizedBox(height: 6),
                   _buildBreakdownRow('BMR', '$bmr kcal/day', s, bold: true),
@@ -338,12 +343,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 _buildBreakdownSection('Total Daily Energy Expenditure', s, children: [
                   Text(
                     'BMR × Activity Multiplier ($activityMultiplier)',
-                    style: GoogleFonts.inter(fontSize: 12, color: s.onSurfaceVariant, fontStyle: FontStyle.italic),
+                    style: TextStyle(fontFamily: 'Inter', fontSize: 12, color: s.onSurfaceVariant, fontStyle: FontStyle.italic),
                   ),
                   const SizedBox(height: 4),
                   Text(
                     '$bmr × ${_activityMultiplierValue(p.activityLevel!)}',
-                    style: GoogleFonts.inter(fontSize: 12, color: s.onSurfaceVariant),
+                    style: TextStyle(fontFamily: 'Inter', fontSize: 12, color: s.onSurfaceVariant),
                   ),
                   const SizedBox(height: 6),
                   _buildBreakdownRow('TDEE (Maintenance)', '$tdee kcal/day', s, bold: true),
@@ -354,13 +359,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     goalLabel == 'Maintain'
                         ? 'TDEE (no adjustment needed)'
                         : 'TDEE $goalLabel Adjustment',
-                    style: GoogleFonts.inter(fontSize: 12, color: s.onSurfaceVariant, fontStyle: FontStyle.italic),
+                    style: TextStyle(fontFamily: 'Inter', fontSize: 12, color: s.onSurfaceVariant, fontStyle: FontStyle.italic),
                   ),
                   if (goalLabel != 'Maintain') ...[
                     const SizedBox(height: 4),
                     Text(
                       '${p.goalType == 'lose' ? '-' : '+'}$adjustment kcal/day (${(p.weightLossRate ?? 0.5).toStringAsFixed(1)} kg/week × 7700 ÷ 7)',
-                      style: GoogleFonts.inter(fontSize: 12, color: s.onSurfaceVariant),
+                      style: TextStyle(fontFamily: 'Inter', fontSize: 12, color: s.onSurfaceVariant),
                     ),
                   ],
                   const SizedBox(height: 6),
@@ -421,8 +426,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(label, style: GoogleFonts.inter(fontSize: 14, color: scheme.onSurfaceVariant)),
-        Text(value, style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w600)),
+        Text(label, style: TextStyle(fontFamily: 'Inter', fontSize: 14, color: scheme.onSurfaceVariant)),
+        Text(value, style: TextStyle(fontFamily: 'Inter', fontSize: 14, fontWeight: FontWeight.w600)),
       ],
     );
   }
@@ -439,7 +444,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(title, style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w600, color: s.primary)),
+          Text(title, style: TextStyle(fontFamily: 'Inter', fontSize: 14, fontWeight: FontWeight.w600, color: s.primary)),
           const SizedBox(height: 8),
           ...children,
         ],
@@ -455,10 +460,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
         children: [
           SizedBox(
             width: 100,
-            child: Text(label, style: GoogleFonts.inter(fontSize: 13, color: s.onSurfaceVariant)),
+            child: Text(label, style: TextStyle(fontFamily: 'Inter', fontSize: 13, color: s.onSurfaceVariant)),
           ),
           Expanded(
-            child: Text(value, style: GoogleFonts.inter(
+            child: Text(value, style: TextStyle(
+              fontFamily: 'Inter',
               fontSize: 13,
               fontWeight: bold ? FontWeight.w600 : FontWeight.w400,
               color: s.onSurface,
@@ -480,90 +486,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
-  // ---------------------------------------------------------------------------
-  // NEW CARD-BASED LAYOUT HELPERS
-  // ---------------------------------------------------------------------------
-
-  Widget _buildSectionCard({required Widget child, ColorScheme? scheme}) {
-    final s = scheme ?? Theme.of(context).colorScheme;
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: s.surfaceContainerHighest.withValues(alpha: 0.3),
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: s.outlineVariant.withValues(alpha: 0.3)),
-      ),
-      child: child,
-    );
-  }
-
-  Widget _buildFieldRow(String label, String value, ColorScheme scheme, {VoidCallback? onTap}) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(8),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 12),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(label, style: GoogleFonts.inter(fontSize: 15, color: scheme.onSurfaceVariant)),
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(value, style: GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.w500)),
-                const SizedBox(width: 4),
-                Icon(Icons.chevron_right, size: 18, color: scheme.onSurfaceVariant),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildNavRow(String label, ColorScheme scheme, {String? subtitle, required VoidCallback onTap}) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(8),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 12),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(label, style: GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.w500)),
-                  if (subtitle != null) ...[
-                    const SizedBox(height: 2),
-                    Text(subtitle, style: GoogleFonts.inter(fontSize: 12, color: scheme.onSurfaceVariant)),
-                  ],
-                ],
-              ),
-            ),
-            Icon(Icons.chevron_right, size: 20, color: scheme.onSurfaceVariant),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildSectionDivider(ColorScheme scheme) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 0),
-      child: Divider(height: 1, thickness: 0.5, color: scheme.outlineVariant.withValues(alpha: 0.3)),
-    );
-  }
-
   Widget _buildRecalBanner(ColorScheme scheme) {
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: scheme.primaryContainer.withValues(alpha: 0.3),
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: scheme.primary.withValues(alpha: 0.3)),
+        color: scheme.primaryContainer,
+        borderRadius: BorderRadius.circular(20),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -572,11 +501,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
             children: [
               Icon(Icons.auto_awesome, size: 20, color: scheme.primary),
               const SizedBox(width: 8),
-              Text(
-                'Suggested goals available',
-                style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 15),
+              Expanded(
+                child: Text(
+                  'Suggested goals available',
+                  style: TextStyle(fontFamily: 'Inter', fontWeight: FontWeight.w600, fontSize: 15),
+                ),
               ),
-              const Spacer(),
               IconButton(
                 icon: Icon(Icons.close, size: 18),
                 onPressed: () => setState(() => _hasUnsavedChanges = false),
@@ -587,7 +517,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           const SizedBox(height: 4),
           Text(
             'New goals: $_suggestedTdee cal/day  ·  P${_suggestedProtein ?? 0}g  ·  C${_suggestedCarbs ?? 0}g  ·  F${_suggestedFat ?? 0}g',
-            style: GoogleFonts.inter(fontSize: 13, color: scheme.onSurfaceVariant),
+            style: TextStyle(fontFamily: 'Inter', fontSize: 13, color: scheme.onSurfaceVariant),
           ),
           const SizedBox(height: 12),
           Align(
@@ -602,385 +532,339 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  Widget _buildProfileCard(ColorScheme scheme, bool isMetric) {
+  Future<void> _saveAndSuggest() async {
+    await _lightSaveProfile();
+    _calculateSuggested();
+    if (mounted) setState(() => _hasUnsavedChanges = true);
+  }
+
+  Widget _buildGoalsSection() {
     final p = _userProfile!;
-    return _buildSectionCard(
-      scheme: scheme,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('Profile', style: GoogleFonts.inter(fontSize: 18, fontWeight: FontWeight.w600)),
-          const SizedBox(height: 4),
-          Text(
-            'Manage your personal details and body metrics',
-            style: GoogleFonts.inter(fontSize: 13, color: scheme.onSurfaceVariant),
+    return SectionCard(
+      title: 'Goals',
+      children: [
+        SettingsRow(
+          icon: Icons.calendar_month_outlined,
+          label: 'Weekly plan',
+          value: '${p.getTdeeGoalForDay(DateTime.now().weekday)} kcal today',
+          onTap: () => WeeklyPlanScreen.open(context).then((_) => _loadProfile()),
+        ),
+        SettingsRow(
+          icon: Icons.calculate_outlined,
+          label: 'Goal breakdown',
+          onTap: () => _showCalculationBreakdown(p, Theme.of(context).colorScheme),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildAiSection() {
+    final providers = _userProfile!.aiProviders ?? [];
+    final active = providers.where((p) => p.isEnabled ?? true).toList();
+    return SectionCard(
+      title: 'AI',
+      children: [
+        SettingsRow(
+          icon: Icons.auto_awesome,
+          label: 'AI providers',
+          subtitle: active.isEmpty
+              ? 'None yet'
+              : active.map((p) => p.name ?? 'Provider').join(', '),
+          onTap: () {
+            Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const AiProvidersScreen()),
+            ).then((_) => _loadProfile());
+          },
+        ),
+      ],
+    );
+  }
+
+  Widget _buildProfileSection(bool isMetric) {
+    final p = _userProfile!;
+    return SectionCard(
+      title: 'About you',
+      children: [
+        SettingsRow(
+          icon: Icons.flag_outlined,
+          label: 'Goal',
+          value: toBeginningOfSentenceCase(p.goalType!),
+          onTap: () => _showOptionsPicker('Goal', ['LOSE', 'MAINTAIN', 'GAIN'], (val) async {
+            final newGoal = val.toLowerCase();
+            setState(() {
+              p.goalType = newGoal;
+              final currentWeight = p.weight!;
+              final targetWeight = p.targetWeight ?? currentWeight;
+              if (newGoal == 'maintain' ||
+                  (newGoal == 'lose' && targetWeight > currentWeight) ||
+                  (newGoal == 'gain' && targetWeight < currentWeight)) {
+                p.targetWeight = currentWeight;
+              }
+            });
+            await _saveAndSuggest();
+          }),
+        ),
+        SettingsRow(
+          icon: Icons.monitor_weight_outlined,
+          label: 'Weight',
+          value: _formatWeight(p.weight!, isMetric),
+          onTap: () => _showWeightPicker(isMetric),
+        ),
+        SettingsRow(
+          icon: Icons.track_changes,
+          label: 'Target weight',
+          value: _formatWeight(p.targetWeight ?? p.weight!, isMetric),
+          onTap: () => _showTargetWeightPicker(isMetric),
+        ),
+        if (p.goalType != 'maintain')
+          SettingsRow(
+            icon: Icons.speed,
+            label: 'Weekly pace',
+            value: _formatWeeklyPace(p.weightLossRate ?? 0.5, isMetric),
+            onTap: () => _showWeeklyPacePicker(isMetric),
           ),
-          const SizedBox(height: 8),
-          _buildFieldRow('Gender', p.gender!, scheme, onTap: () {
-            _showOptionsPicker('Gender', ['Male', 'Female'], (val) async {
-              setState(() => p.gender = val);
-              await _lightSaveProfile();
-              _calculateSuggested();
-              if (mounted) setState(() => _hasUnsavedChanges = true);
-            });
+        SettingsRow(
+          icon: Icons.height,
+          label: 'Height',
+          value: _formatHeight(p.height!, isMetric),
+          onTap: () => _showHeightPicker(isMetric),
+        ),
+        SettingsRow(
+          icon: Icons.person_outline,
+          label: 'Gender',
+          value: p.gender!,
+          onTap: () => _showOptionsPicker('Gender', ['Male', 'Female'], (val) async {
+            setState(() => p.gender = val);
+            await _saveAndSuggest();
           }),
-          _buildSectionDivider(scheme),
-          _buildFieldRow('Height', _formatHeight(p.height!, isMetric), scheme,
-              onTap: () => _showHeightPicker(isMetric)),
-          _buildSectionDivider(scheme),
-          _buildFieldRow('Weight', _formatWeight(p.weight!, isMetric), scheme,
-              onTap: () => _showWeightPicker(isMetric)),
-          _buildSectionDivider(scheme),
-          _buildFieldRow('Activity Level', p.activityLevel!, scheme, onTap: () {
-            _showOptionsPicker('Activity Level', ['Sedentary', 'Light', 'Moderate', 'Active', 'Very Active', 'Extra Active'], (val) async {
+        ),
+        SettingsRow(
+          icon: Icons.directions_run,
+          label: 'Activity level',
+          value: p.activityLevel!,
+          onTap: () => _showOptionsPicker(
+            'Activity Level',
+            ['Sedentary', 'Light', 'Moderate', 'Active', 'Very Active', 'Extra Active'],
+            (val) async {
               setState(() => p.activityLevel = val);
-              await _lightSaveProfile();
-              _calculateSuggested();
-              if (mounted) setState(() => _hasUnsavedChanges = true);
-            });
-          }),
-          _buildSectionDivider(scheme),
-          _buildFieldRow('Goal', p.goalType!.toUpperCase(), scheme, onTap: () {
-            _showOptionsPicker('Goal', ['LOSE', 'MAINTAIN', 'GAIN'], (val) async {
-              final newGoal = val.toLowerCase();
-              setState(() {
-                p.goalType = newGoal;
-                final currentWeight = p.weight!;
-                final targetWeight = p.targetWeight ?? currentWeight;
-                if (newGoal == 'lose' && targetWeight > currentWeight) p.targetWeight = currentWeight;
-                else if (newGoal == 'gain' && targetWeight < currentWeight) p.targetWeight = currentWeight;
-                else if (newGoal == 'maintain') p.targetWeight = currentWeight;
-              });
-              await _lightSaveProfile();
-              _calculateSuggested();
-              if (mounted) setState(() => _hasUnsavedChanges = true);
-            });
-          }),
-          _buildSectionDivider(scheme),
-          _buildFieldRow('Diet Preference', p.dietPreference ?? 'Balanced', scheme, onTap: () {
-            _showOptionsPicker('Diet Preference', ['Balanced', 'Low Fat', 'Low Carb', 'High Protein', 'Custom'], (val) async {
+              await _saveAndSuggest();
+            },
+          ),
+        ),
+        SettingsRow(
+          icon: Icons.pie_chart_outline,
+          label: 'Diet preference',
+          value: p.dietPreference ?? 'Balanced',
+          onTap: () => _showOptionsPicker(
+            'Diet Preference',
+            ['Balanced', 'Low Fat', 'Low Carb', 'High Protein', 'Custom'],
+            (val) async {
               setState(() {
                 p.dietPreference = val;
                 final ratios = MacroCalculator.getRatiosForDiet(val);
-                p.proteinPercentage = (ratios['protein']! * 100);
-                p.carbsPercentage = (ratios['carbs']! * 100);
-                p.fatPercentage = (ratios['fat']! * 100);
+                p.proteinPercentage = ratios['protein']! * 100;
+                p.carbsPercentage = ratios['carbs']! * 100;
+                p.fatPercentage = ratios['fat']! * 100;
               });
-              await _lightSaveProfile();
-              _calculateSuggested();
-              if (mounted) setState(() => _hasUnsavedChanges = true);
-            });
-          }),
-          _buildSectionDivider(scheme),
-          _buildFieldRow('Target Weight', _formatWeight(p.targetWeight ?? p.weight!, isMetric), scheme,
-              onTap: () => _showTargetWeightPicker(isMetric)),
-          if (p.goalType != 'maintain') ...[
-            _buildSectionDivider(scheme),
-            _buildFieldRow('Weekly Pace', _formatWeeklyPace(p.weightLossRate ?? 0.5, isMetric), scheme,
-                onTap: () => _showWeeklyPacePicker(isMetric)),
-          ],
-          _buildSectionDivider(scheme),
-          _buildNavRow('AI Providers', scheme,
-            subtitle: p.aiProviders != null && p.aiProviders!.isNotEmpty
-                ? '${p.aiProviders!.length} provider(s) configured'
-                : 'Not Configured',
-            onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const AiProvidersScreen()),
-              ).then((_) => _loadProfile());
+              await _saveAndSuggest();
             },
           ),
-          _buildSectionDivider(scheme),
-          _buildNavRow('View Calculation Breakdown', scheme,
-            subtitle: 'See how your BMR, TDEE, and targets are calculated',
-            onTap: () => _showCalculationBreakdown(p, scheme),
-          ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
-  Widget _buildGoalsMacrosCard(ColorScheme scheme) {
-    return _buildSectionCard(
-      scheme: scheme,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('Goals & Macros', style: GoogleFonts.inter(fontSize: 18, fontWeight: FontWeight.w600)),
-          const SizedBox(height: 4),
-          Text(
-            'Adjust your daily and weekly nutrition targets',
-            style: GoogleFonts.inter(fontSize: 13, color: scheme.onSurfaceVariant),
-          ),
-          const SizedBox(height: 8),
-          _buildNavRow('Customize Weekly Goals', scheme,
-            subtitle: 'Set different goals per day of the week',
-            onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => WeeklyMacrosScreen(profile: _userProfile!),
-                ),
-              ).then((_) => _loadProfile());
-            },
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildNotificationsCard(ColorScheme scheme) {
+  Widget _buildRemindersSection() {
     final p = _userProfile!;
-    return _buildSectionCard(
-      scheme: scheme,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('Notifications', style: GoogleFonts.inter(fontSize: 18, fontWeight: FontWeight.w600)),
-          const SizedBox(height: 4),
-          Text(
-            'Manage meal reminder alerts',
-            style: GoogleFonts.inter(fontSize: 13, color: scheme.onSurfaceVariant),
-          ),
-          const SizedBox(height: 8),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text('Enable Meal Reminders', style: GoogleFonts.inter(fontSize: 15)),
-            subtitle: Text('Get reminded to log your meals', style: GoogleFonts.inter(fontSize: 12, color: scheme.onSurfaceVariant)),
-            value: p.notificationsEnabled,
-            onChanged: (value) async {
-              setState(() => p.notificationsEnabled = value);
-              final isar = DatabaseService().isar;
-              await isar.writeTxn(() => isar.userProfiles.put(p));
-              await NotificationService().scheduleDailyNotifications(p);
-            },
-          ),
-          if (p.notificationsEnabled) ...[
-            Padding(
-              padding: const EdgeInsets.only(left: 8),
-              child: _buildFieldRow('Breakfast', _formatTime(p.breakfastTime), scheme, onTap: () {
-                _showTimePicker('Select Breakfast Time', p.breakfastTime, (minutes) async {
-                  setState(() => p.breakfastTime = minutes);
-                  final isar = DatabaseService().isar;
-                  await isar.writeTxn(() => isar.userProfiles.put(p));
-                  await NotificationService().scheduleDailyNotifications(p);
-                });
-              }),
-            ),
-            Padding(
-              padding: const EdgeInsets.only(left: 8),
-              child: _buildFieldRow('Lunch', _formatTime(p.lunchTime), scheme, onTap: () {
-                _showTimePicker('Select Lunch Time', p.lunchTime, (minutes) async {
-                  setState(() => p.lunchTime = minutes);
-                  final isar = DatabaseService().isar;
-                  await isar.writeTxn(() => isar.userProfiles.put(p));
-                  await NotificationService().scheduleDailyNotifications(p);
-                });
-              }),
-            ),
-            Padding(
-              padding: const EdgeInsets.only(left: 8),
-              child: _buildFieldRow('Dinner', _formatTime(p.dinnerTime), scheme, onTap: () {
-                _showTimePicker('Select Dinner Time', p.dinnerTime, (minutes) async {
-                  setState(() => p.dinnerTime = minutes);
-                  final isar = DatabaseService().isar;
-                  await isar.writeTxn(() => isar.userProfiles.put(p));
-                  await NotificationService().scheduleDailyNotifications(p);
-                });
-              }),
-            ),
-          ],
+
+    Future<void> saveAndSchedule() async {
+      await _lightSaveProfile();
+      await NotificationService().scheduleDailyNotifications(p);
+    }
+
+    Widget timeRow(IconData icon, String meal, int minutes, void Function(int) assign) {
+      return SettingsRow(
+        icon: icon,
+        label: meal,
+        value: _formatTime(minutes),
+        onTap: () => _showTimePicker('$meal reminder', minutes, (picked) async {
+          setState(() => assign(picked));
+          await saveAndSchedule();
+        }),
+      );
+    }
+
+    return SectionCard(
+      title: 'Reminders',
+      children: [
+        _switchRow(
+          icon: Icons.notifications_none,
+          label: 'Meal reminders',
+          value: p.notificationsEnabled,
+          onChanged: (value) async {
+            setState(() => p.notificationsEnabled = value);
+            await saveAndSchedule();
+          },
+        ),
+        if (p.notificationsEnabled) ...[
+          timeRow(Icons.wb_twilight, 'Breakfast', p.breakfastTime, (m) => p.breakfastTime = m),
+          timeRow(Icons.wb_sunny_outlined, 'Lunch', p.lunchTime, (m) => p.lunchTime = m),
+          timeRow(Icons.nights_stay_outlined, 'Dinner', p.dinnerTime, (m) => p.dinnerTime = m),
         ],
+      ],
+    );
+  }
+
+  Widget _switchRow({
+    required IconData icon,
+    required String label,
+    String? subtitle,
+    required bool value,
+    required ValueChanged<bool> onChanged,
+  }) {
+    return MergeSemantics(
+      child: SettingsRow(
+        icon: icon,
+        label: label,
+        subtitle: subtitle,
+        onTap: () => onChanged(!value),
+        trailing: Switch(value: value, onChanged: onChanged),
       ),
     );
   }
 
-  Widget _buildPreferencesCard(ColorScheme scheme) {
+  Widget _buildPreferencesSection() {
     final p = _userProfile!;
-    return _buildSectionCard(
-      scheme: scheme,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('Preferences', style: GoogleFonts.inter(fontSize: 18, fontWeight: FontWeight.w600)),
-          const SizedBox(height: 4),
-          Text(
-            'Theme, rollover behaviour, and success criteria',
-            style: GoogleFonts.inter(fontSize: 13, color: scheme.onSurfaceVariant),
-          ),
-          const SizedBox(height: 8),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text('Dark Mode', style: GoogleFonts.inter(fontSize: 15)),
-            secondary: Icon(
-              p.themeMode == 'dark' || 
-              (p.themeMode == 'system' && 
-               MediaQuery.platformBrightnessOf(context) == Brightness.dark)
-                  ? Icons.dark_mode 
-                  : Icons.light_mode,
-              color: scheme.onSurfaceVariant,
-            ),
-            value: p.themeMode == 'dark' || 
-                (p.themeMode == 'system' && 
-                 MediaQuery.platformBrightnessOf(context) == Brightness.dark),
-            onChanged: (bool value) {
-              _updateTheme(value ? 'dark' : 'light');
-            },
-          ),
-          _buildSectionDivider(scheme),
-          const SizedBox(height: 4),
-          Text(
-            'Daily Success Criteria',
-            style: GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.w600),
-          ),
-          const SizedBox(height: 8),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Enable Calorie Rollover', style: GoogleFonts.inter(fontSize: 15)),
-                    Text('Balance calories across days', style: GoogleFonts.inter(fontSize: 12, color: scheme.onSurfaceVariant)),
-                  ],
-                ),
-              ),
-              Switch(
-                value: p.rolloverEnabled,
-                activeColor: scheme.primary,
-                onChanged: (value) async {
-                  setState(() => p.rolloverEnabled = value);
-                  final isar = DatabaseService().isar;
-                  await isar.writeTxn(() => isar.userProfiles.put(p));
-                },
-              ),
+    return SectionCard(
+      title: 'Preferences',
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+          child: SegmentedButton<String>(
+            segments: const [
+              ButtonSegment(value: 'system', label: Text('Auto'), icon: Icon(Icons.brightness_auto_outlined)),
+              ButtonSegment(value: 'light', label: Text('Light'), icon: Icon(Icons.light_mode_outlined)),
+              ButtonSegment(value: 'dark', label: Text('Dark'), icon: Icon(Icons.dark_mode_outlined)),
             ],
+            selected: {p.themeMode},
+            showSelectedIcon: false,
+            onSelectionChanged: (selection) => _updateTheme(selection.first),
           ),
-          if (p.rolloverEnabled) ...[
-            const SizedBox(height: 8),
-            Text(
-              'Rollover Limit: ${p.maxRollover.clamp(50, 200)} cal',
-              style: GoogleFonts.inter(fontSize: 14, color: scheme.onSurfaceVariant),
-            ),
-            Slider(
-              value: p.maxRollover.clamp(50, 200).toDouble(),
-              min: 50, max: 200, divisions: 30,
-              activeColor: scheme.primary,
-              label: '${p.maxRollover} cal',
-              onChanged: (value) { setState(() { p.maxRollover = value.round(); }); },
-              onChangeEnd: (value) async {
-                final isar = DatabaseService().isar;
-                await isar.writeTxn(() => isar.userProfiles.put(p));
-              },
-            ),
-          ],
-          const SizedBox(height: 12),
-          Text(
-            'Success Tolerance: ±${p.successTolerance.clamp(50, 200)} cal',
-            style: GoogleFonts.inter(fontSize: 14, color: scheme.onSurfaceVariant),
+        ),
+        _switchRow(
+          icon: Icons.sync_alt,
+          label: 'Calorie rollover',
+          subtitle: 'Adjusts the next day',
+          value: p.rolloverEnabled,
+          onChanged: (value) {
+            setState(() => p.rolloverEnabled = value);
+            _lightSaveProfile();
+          },
+        ),
+        if (p.rolloverEnabled)
+          _calorieSlider(
+            label: 'Up to',
+            value: p.maxRollover,
+            onChanged: (value) => p.maxRollover = value,
           ),
-          Text(
-            'Range to keep streak alive: Base Goal ± Tolerance',
-            style: GoogleFonts.inter(fontSize: 12, color: scheme.onSurfaceVariant, fontStyle: FontStyle.italic),
-          ),
-          Slider(
-            value: p.successTolerance.clamp(50, 200).toDouble(),
-            min: 50, max: 200, divisions: 30,
-            activeColor: scheme.primary,
-            label: '±${p.successTolerance} cal',
-            onChanged: (value) { setState(() => p.successTolerance = value.round()); },
-            onChangeEnd: (value) async {
-              final isar = DatabaseService().isar;
-              await isar.writeTxn(() => isar.userProfiles.put(p));
-            },
-          ),
-        ],
-      ),
+        SettingsRow(
+          icon: Icons.local_fire_department_outlined,
+          label: 'Streak tolerance',
+          trailing: const SizedBox.shrink(),
+        ),
+        _calorieSlider(
+          label: 'Within',
+          value: p.successTolerance,
+          onChanged: (value) => p.successTolerance = value,
+        ),
+      ],
     );
   }
 
-  Widget _buildDataManagementCard(ColorScheme scheme) {
-    return _buildSectionCard(
-      scheme: scheme,
+  Widget _calorieSlider({
+    required String label,
+    required int value,
+    required ValueChanged<int> onChanged,
+  }) {
+    final shown = value.clamp(50, 200);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(66, 0, 16, 8),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('Data Management', style: GoogleFonts.inter(fontSize: 18, fontWeight: FontWeight.w600)),
-          const SizedBox(height: 4),
-          Text(
-            'Export, backup, or reset your data',
-            style: GoogleFonts.inter(fontSize: 13, color: scheme.onSurfaceVariant),
-          ),
-          const SizedBox(height: 8),
-          _buildNavRow('Export Food Logs', scheme,
-            subtitle: 'Share your data as JSON',
-            onTap: _exportFoodLogs,
-          ),
-          _buildSectionDivider(scheme),
-          _buildNavRow('Import Food Logs', scheme,
-            subtitle: 'Restore your data from a JSON file',
-            onTap: _importFoodLogs,
-          ),
-          _buildSectionDivider(scheme),
-          InkWell(
-            onTap: () {
-              showDialog(
-                context: context,
-                builder: (context) => AlertDialog(
-                  title: const Text('Reset All Data?'),
-                  content: const Text(
-                    'This will delete all your food logs, progress tracking, and reset your profile. This action cannot be undone.',
-                  ),
-                  actions: [
-                    TextButton(
-                      onPressed: () => Navigator.pop(context),
-                      child: const Text('Cancel'),
-                    ),
-                    FilledButton(
-                      style: FilledButton.styleFrom(backgroundColor: Colors.red),
-                      onPressed: () async {
-                        await DatabaseService().resetAllData();
-                        if (mounted) {
-                          Navigator.pushNamedAndRemoveUntil(context, '/get-started', (route) => false);
-                        }
-                      },
-                      child: const Text('Reset All Data'),
-                    ),
-                  ],
-                ),
-              );
-            },
-            borderRadius: BorderRadius.circular(8),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 12),
-              child: Row(
-                children: [
-                  Icon(Icons.delete_forever, color: Colors.red, size: 20),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('Reset All Data', style: GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.w500, color: Colors.red)),
-                        Text('Delete all logs and profile', style: GoogleFonts.inter(fontSize: 12, color: scheme.onSurfaceVariant)),
-                      ],
-                    ),
-                  ),
-                  Icon(Icons.chevron_right, size: 20, color: Colors.red.withValues(alpha: 0.6)),
-                ],
-              ),
-            ),
+          Text('$label $shown kcal', style: Theme.of(context).textTheme.bodyMedium),
+          Slider(
+            value: shown.toDouble(),
+            min: 50,
+            max: 200,
+            divisions: 30,
+            label: '$shown kcal',
+            semanticFormatterCallback: (value) => '$label ${value.round()} kilocalories',
+            onChanged: (value) => setState(() => onChanged(value.round())),
+            onChangeEnd: (_) => _lightSaveProfile(),
           ),
         ],
       ),
     );
   }
 
-  // ---------------------------------------------------------------------------
-  // END NEW CARD-BASED LAYOUT HELPERS
-  // ---------------------------------------------------------------------------
+  Widget _buildDataSection() {
+    return SectionCard(
+      title: 'Your data',
+      children: [
+        SettingsRow(
+          icon: Icons.ios_share,
+          label: 'Export',
+          onTap: _exportFoodLogs,
+        ),
+        SettingsRow(
+          icon: Icons.download_outlined,
+          label: 'Import',
+          onTap: _importFoodLogs,
+        ),
+        SettingsRow(
+          icon: Icons.delete_forever_outlined,
+          label: 'Reset all data',
+          color: Theme.of(context).colorScheme.error,
+          onTap: _confirmReset,
+        ),
+      ],
+    );
+  }
+
+  Future<void> _confirmReset() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Reset all data?'),
+        content: const Text(
+          'This deletes your diary, progress, meal plan and profile. It cannot be undone.',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(ctx).colorScheme.error,
+              foregroundColor: Theme.of(ctx).colorScheme.onError,
+            ),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Reset all data'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+
+    await DatabaseService().resetAllData();
+    await NotificationService().cancelAll();
+    if (!mounted) return;
+    Navigator.pushAndRemoveUntil(
+      context,
+      MaterialPageRoute(builder: (_) => const GetStartedScreen()),
+      (_) => false,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -988,29 +872,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (_userProfile == null) return const Center(child: Text('No Profile Found'));
 
     final isMetric = _userProfile!.isMetric ?? true;
-    final scheme = Theme.of(context).colorScheme;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Settings')),
       body: ListView(
-        padding: EdgeInsets.only(
-          left: 16,
-          right: 16,
-          top: 16,
-          bottom: MediaQuery.of(context).padding.bottom + 16,
-        ),
+        padding: EdgeInsets.fromLTRB(16, 8, 16, MediaQuery.paddingOf(context).bottom + 24),
         children: [
           if (_hasUnsavedChanges && _suggestedTdee != null)
-            _buildRecalBanner(scheme),
-          _buildProfileCard(scheme, isMetric),
-          const SizedBox(height: 16),
-          _buildGoalsMacrosCard(scheme),
-          const SizedBox(height: 16),
-          _buildNotificationsCard(scheme),
-          const SizedBox(height: 16),
-          _buildPreferencesCard(scheme),
-          const SizedBox(height: 16),
-          _buildDataManagementCard(scheme),
+            _buildRecalBanner(Theme.of(context).colorScheme),
+          for (final section in [
+            _buildGoalsSection(),
+            _buildAiSection(),
+            _buildProfileSection(isMetric),
+            _buildRemindersSection(),
+            _buildPreferencesSection(),
+            _buildDataSection(),
+          ]) ...[section, const SizedBox(height: 24)],
         ],
       ),
     );

@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:calorize/data/models/user_profile.dart';
 
 class BmiCard extends StatelessWidget {
@@ -52,7 +51,8 @@ class BmiCard extends StatelessWidget {
             children: [
               Text(
                 'Your BMI',
-                style: GoogleFonts.inter(
+                style: TextStyle(
+                  fontFamily: 'Inter',
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
                 ),
@@ -92,7 +92,8 @@ class BmiCard extends StatelessWidget {
             children: [
               Text(
                 bmi.toStringAsFixed(2),
-                style: GoogleFonts.inter(
+                style: TextStyle(
+                  fontFamily: 'Inter',
                   fontSize: 32,
                   fontWeight: FontWeight.bold,
                 ),
@@ -104,7 +105,7 @@ class BmiCard extends StatelessWidget {
                   children: [
                     Text(
                       'Your weight is ',
-                      style: GoogleFonts.inter(color: Theme.of(context).textTheme.bodyMedium?.color),
+                      style: TextStyle(fontFamily: 'Inter', color: Theme.of(context).textTheme.bodyMedium?.color),
                     ),
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
@@ -114,7 +115,8 @@ class BmiCard extends StatelessWidget {
                       ),
                       child: Text(
                         status,
-                        style: GoogleFonts.inter(
+                        style: TextStyle(
+                          fontFamily: 'Inter',
                           color: Colors.white,
                           fontWeight: FontWeight.w600,
                           fontSize: 12,
@@ -182,7 +184,8 @@ class BmiCard extends StatelessWidget {
         const SizedBox(width: 4),
         Text(
           label,
-          style: GoogleFonts.inter(
+          style: TextStyle(
+            fontFamily: 'Inter',
             fontSize: 10,
             color: Theme.of(context).textTheme.bodyMedium?.color,
           ),
@@ -207,12 +210,12 @@ class BmiCard extends StatelessWidget {
           const SizedBox(width: 8),
           Text(
             label,
-            style: GoogleFonts.inter(fontWeight: FontWeight.w600),
+            style: TextStyle(fontFamily: 'Inter', fontWeight: FontWeight.w600),
           ),
           const Spacer(),
           Text(
             range,
-            style: GoogleFonts.inter(color: Theme.of(context).textTheme.bodyMedium?.color),
+            style: TextStyle(fontFamily: 'Inter', color: Theme.of(context).textTheme.bodyMedium?.color),
           ),
         ],
       ),

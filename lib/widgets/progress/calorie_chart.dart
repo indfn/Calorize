@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:calorize/theme/app_theme.dart';
 import 'package:fl_chart/fl_chart.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:calorize/data/models/daily_stat.dart';
 import 'package:intl/intl.dart';
 
@@ -22,7 +22,7 @@ class CalorieChart extends StatelessWidget {
       return Container(
         height: 250,
         alignment: Alignment.center,
-        child: Text('No calorie data available', style: GoogleFonts.inter(color: Theme.of(context).disabledColor)),
+        child: Text('No calorie data available', style: TextStyle(fontFamily: 'Inter', color: Theme.of(context).disabledColor)),
       );
     }
 
@@ -45,14 +45,16 @@ class CalorieChart extends StatelessWidget {
               children: [
                 Text(
                   'Avg Calories:',
-                  style: GoogleFonts.inter(
+                  style: TextStyle(
+                    fontFamily: 'Inter',
                     fontSize: 18,
                     fontWeight: FontWeight.bold,
                   ),
                 ),
                 Text(
-                  '${avgCals.toInt()} cals',
-                  style: GoogleFonts.inter(
+                  '${avgCals.toInt()} kcal',
+                  style: TextStyle(
+                    fontFamily: 'Inter',
                     fontSize: 24,
                     fontWeight: FontWeight.bold,
                   ),
@@ -63,11 +65,11 @@ class CalorieChart extends StatelessWidget {
             if (selectedRange == '7 Days')
               Row(
                 children: [
-                  _buildLegendItem(context, Colors.orange, 'Protein'),
+                  _buildLegendItem(context, MacroColors.protein, 'Protein'),
                   const SizedBox(width: 8),
-                  _buildLegendItem(context, Colors.blue, 'Carbs'),
+                  _buildLegendItem(context, MacroColors.carbs, 'Carbs'),
                   const SizedBox(width: 8),
-                  _buildLegendItem(context, Colors.yellow, 'Fat'),
+                  _buildLegendItem(context, MacroColors.fat, 'Fat'),
                 ],
               ),
           ],
@@ -93,7 +95,7 @@ class CalorieChart extends StatelessWidget {
           decoration: BoxDecoration(color: color, shape: BoxShape.circle),
         ),
         const SizedBox(width: 4),
-        Text(label, style: GoogleFonts.inter(fontSize: 10, color: Theme.of(context).textTheme.bodyMedium?.color)),
+        Text(label, style: TextStyle(fontFamily: 'Inter', fontSize: 10, color: Theme.of(context).textTheme.bodyMedium?.color)),
       ],
     );
   }
@@ -138,7 +140,7 @@ class CalorieChart extends StatelessWidget {
                   TextStyle(color: Theme.of(context).colorScheme.onInverseSurface),
                   children: [
                     TextSpan(
-                      text: 'Total: ${totalCals.toInt()} cal\n',
+                      text: 'Total: ${totalCals.toInt()} kcal\n',
                       style: TextStyle(
                         color: Theme.of(context).colorScheme.onInverseSurface,
                         fontWeight: FontWeight.bold,
@@ -146,16 +148,16 @@ class CalorieChart extends StatelessWidget {
                       ),
                     ),
                     TextSpan(
-                      text: 'Protein: ${protein.toInt()}g (${(protein * 4).toInt()} cal)\n',
-                      style: const TextStyle(color: Colors.orange, fontSize: 10),
+                      text: 'Protein: ${protein.toInt()}g (${(protein * 4).toInt()} kcal)\n',
+                      style: const TextStyle(color: MacroColors.protein, fontSize: 10),
                     ),
                     TextSpan(
-                      text: 'Carbs: ${carbs.toInt()}g (${(carbs * 4).toInt()} cal)\n',
-                      style: const TextStyle(color: Colors.blue, fontSize: 10),
+                      text: 'Carbs: ${carbs.toInt()}g (${(carbs * 4).toInt()} kcal)\n',
+                      style: const TextStyle(color: MacroColors.carbs, fontSize: 10),
                     ),
                     TextSpan(
-                      text: 'Fat: ${fat.toInt()}g (${(fat * 9).toInt()} cal)',
-                      style: const TextStyle(color: Colors.yellow, fontSize: 10),
+                      text: 'Fat: ${fat.toInt()}g (${(fat * 9).toInt()} kcal)',
+                      style: const TextStyle(color: MacroColors.fat, fontSize: 10),
                     ),
                   ],
                 );
@@ -175,7 +177,7 @@ class CalorieChart extends StatelessWidget {
                     padding: const EdgeInsets.only(top: 8.0),
                     child: Text(
                       DateFormat('E').format(stats[value.toInt()].date).substring(0, 1),
-                      style: GoogleFonts.inter(color: Theme.of(context).disabledColor, fontSize: 12),
+                      style: TextStyle(fontFamily: 'Inter', color: Theme.of(context).disabledColor, fontSize: 12),
                     ),
                   );
                 }
@@ -193,7 +195,8 @@ class CalorieChart extends StatelessWidget {
                 if (value % 500 == 0) {
                   return Text(
                     value.toInt().toString(),
-                    style: GoogleFonts.inter(
+                    style: TextStyle(
+                      fontFamily: 'Inter',
                       color: Theme.of(context).disabledColor,
                       fontSize: 10,
                     ),
@@ -232,9 +235,9 @@ class CalorieChart extends StatelessWidget {
               BarChartRodData(
                 toY: totalCals, // Height = total calories (not grams!)
                 rodStackItems: [
-                  BarChartRodStackItem(0, fatCals, Colors.yellow),
-                  BarChartRodStackItem(fatCals, fatCals + carbsCals, Colors.blue),
-                  BarChartRodStackItem(fatCals + carbsCals, totalCals, Colors.orange),
+                  BarChartRodStackItem(0, fatCals, MacroColors.fat),
+                  BarChartRodStackItem(fatCals, fatCals + carbsCals, MacroColors.carbs),
+                  BarChartRodStackItem(fatCals + carbsCals, totalCals, MacroColors.protein),
                 ],
                 color: Colors.transparent,
                 width: 12,
@@ -295,7 +298,7 @@ class CalorieChart extends StatelessWidget {
                     TextStyle(color: Theme.of(context).colorScheme.onInverseSurface.withValues(alpha: 0.7), fontSize: 10),
                     children: [
                       TextSpan(
-                        text: '${spot.y.toInt()} cals',
+                        text: '${spot.y.toInt()} kcal',
                         style: TextStyle(color: Theme.of(context).colorScheme.onInverseSurface, fontWeight: FontWeight.bold, fontSize: 14),
                       ),
                     ],

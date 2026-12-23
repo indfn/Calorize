@@ -1,12 +1,45 @@
 import 'dart:io';
-import 'dart:convert';
 import 'package:flutter/foundation.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:openfoodfacts/openfoodfacts.dart';
 import 'package:calorize/data/models/food_log.dart';
 import 'package:calorize/services/database_service.dart';
 import 'package:calorize/services/ai_routing_service.dart';
+import 'package:calorize/services/food_thumbnails.dart';
+import 'package:calorize/utils/food_analysis.dart';
 
 class FoodSourcingService {
+  /// Picks a photo scaled for analysis. Full camera resolution uploads slowly
+  /// and can exceed provider limits without improving the estimate.
+  static Future<File?> pickPhoto(ImageSource source) async {
+    final picked = await ImagePicker().pickImage(
+      source: source,
+      maxWidth: 1568,
+      maxHeight: 1568,
+      imageQuality: 85,
+    );
+    if (picked == null) return null;
+    final photo = File(picked.path);
+    await deleteFullSizeCopy(photo);
+    return photo;
+  }
+
+  /// The picker leaves the full-size gallery image beside its scaled copy, as
+  /// `<folder>/photo.jpg` next to `scaled_photo.jpg`.
+  @visibleForTesting
+  static Future<void> deleteFullSizeCopy(File scaled) async {
+    final name = scaled.uri.pathSegments.last;
+    if (!name.startsWith('scaled_')) return;
+    try {
+      await for (final folder in scaled.parent.list()) {
+        if (folder is! Directory) continue;
+        final original = File('${folder.path}/${name.substring('scaled_'.length)}');
+        if (await original.exists()) await original.delete();
+      }
+    } on FileSystemException catch (e) {
+      debugPrint('Could not delete the full-size photo: $e');
+    }
+  }
 
   Future<FoodLog?> getProductByBarcode(String code) async {
     try {
@@ -55,7 +88,7 @@ class FoodSourcingService {
                              (nutriments?.getValue(Nutrient.sodium, PerSize.oneHundredGrams) ?? 0) * servingFactor) * 1000;
       }
     } catch (e) {
-      print('Error fetching product: $e');
+      debugPrint('Error fetching product: $e');
     }
     return null;
   }
@@ -70,65 +103,47 @@ class FoodSourcingService {
 
     final enabled = providers.where((p) => p.isEnabled == true).toList();
     if (enabled.isEmpty) {
-      throw Exception('No AI providers configured. Add one in Settings.');
+      throw const AiException('No AI providers configured. Add one in Settings.');
     }
 
     await AiRoutingService().loadSettings();
 
     final imageBytes = await image.readAsBytes();
-    List<String> errors = [];
+    final mimeType = _detectMimeType(imageBytes);
+    final errors = <String>[];
 
     for (int attempt = 0; attempt < enabled.length; attempt++) {
       final provider = AiRoutingService().getNextProvider(providers, attempt: attempt);
       if (provider == null) continue;
+      final name = provider.name ?? provider.providerId ?? 'AI provider';
 
-      onStatusChanged?.call('Analyzing with ${provider.name} (${provider.modelId})...');
+      onStatusChanged?.call('${attempt == 0 ? 'Analyzing' : 'Trying again'} with $name\n${provider.modelId}');
 
       try {
-        final mimeType = _detectMimeType(imageBytes);
-        final responseText = await AiRoutingService().sendImageRequest(
+        final reply = await AiRoutingService().send(
           provider,
-          _buildPrompt(userContext),
-          imageBytes,
+          buildFoodPrompt(
+            userContext,
+            canSearch: provider.apiType == 'google' && provider.enableGoogleSearch == true,
+          ),
+          imageBytes: imageBytes,
           mimeType: mimeType,
-          onStatusChanged: onStatusChanged,
+          schema: foodAnalysisSchema,
         );
-
+        final log = parseFoodAnalysis(reply);
         AiRoutingService().advanceRoundRobin(attempt + 1, enabled.length);
-
-        final jsonStr = responseText.replaceAll('```json', '').replaceAll('```', '').trim();
-        final decoded = jsonDecode(jsonStr);
-
-        if (decoded is! Map) throw FormatException('AI response is not a JSON object');
-        final data = decoded as Map<String, dynamic>;
-
-        final macros = data['macros'];
-        if (macros is! Map) throw FormatException('AI response missing macros');
-
-        final micros = data['micros'];
-
-        return FoodLog()
-          ..foodName = (data['name'] as String?) ?? 'Unknown Food'
-          ..calories = (data['calories'] as num?)?.toInt() ?? 0
-          ..timestamp = DateTime.now()
-          ..macros = Macros()
-          ..macros.protein = (macros['p'] as num?)?.toDouble() ?? 0
-          ..macros.carbs = (macros['c'] as num?)?.toDouble() ?? 0
-          ..macros.fat = (macros['f'] as num?)?.toDouble() ?? 0
-          ..macros.fiber = (micros is Map ? (micros['fiber'] as num?)?.toDouble() : 0) ?? 0
-          ..macros.sugar = (micros is Map ? (micros['sugar'] as num?)?.toDouble() : 0) ?? 0
-          ..macros.sodium = (micros is Map ? (micros['sodium'] as num?)?.toDouble() : 0) ?? 0;
-      } catch (e) {
-        errors.add('${provider.name ?? provider.providerId}: $e');
-        debugPrint('⚠️ AI provider ${provider.name} failed: $e');
-        if (attempt < enabled.length - 1) {
-          onStatusChanged?.call('${provider.name} failed, trying next...');
-        }
-        continue;
+        return log..newThumbnail = await FoodThumbnails.create(imageBytes);
+      } on NotFoodException {
+        rethrow;
+      } on FormatException catch (e) {
+        errors.add('$name: ${e.message}');
+      } on AiException catch (e) {
+        errors.add('$name: $e');
       }
+      debugPrint('AI provider failed: ${errors.last}');
     }
 
-    throw Exception('All AI providers failed:\n${errors.join('\n')}');
+    throw AiException(errors.join('\n'));
   }
 
   String _detectMimeType(Uint8List bytes) {
@@ -139,31 +154,5 @@ class FoodSourcingService {
       if (bytes[0] == 0x52 && bytes[1] == 0x49) return 'image/webp';
     }
     return 'image/jpeg';
-  }
-
-  String _buildPrompt(String userContext) {
-    return '''
-Analyze this food image. Context: '$userContext'.
-Use Google Search to verify nutritional information.
-1. Identify the food item.
-2. Estimate the portion size based on visual cues (plate size, utensils). If unsure, assume a STANDARD SINGLE SERVING size (e.g. 1 cup/plate).
-3. Calculate nutrition based on this estimated portion. BE REALISTIC. Do not overestimate.
-4. Return a SINGLE JSON object with this exact structure (no markdown, no backticks):
-{
-  "name": "Food Name",
-  "calories": 0,
-  "macros": {
-    "p": 0,
-    "c": 0,
-    "f": 0
-  },
-  "micros": {
-    "fiber": 0,
-    "sugar": 0,
-    "sodium": 0
-  }
-}
-Ensure calories are an integer. Macros/micros can be floats. Sodium in mg, others in g.
-''';
   }
 }

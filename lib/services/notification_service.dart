@@ -2,6 +2,8 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:calorize/data/models/user_profile.dart';
+import 'package:calorize/services/database_service.dart';
+import 'package:calorize/utils/meal_plan.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:timezone/data/latest_all.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
@@ -18,7 +20,12 @@ class NotificationService {
       _notificationsPlugin.resolvePlatformSpecificImplementation<
           AndroidFlutterLocalNotificationsPlugin>();
 
-  Future<void> init() async {
+  Future<void>? _initialized;
+
+  /// Sets the plugin up on first use; loading time zones is slow.
+  Future<void> init() => _initialized ??= _init();
+
+  Future<void> _init() async {
     tz.initializeTimeZones();
     try {
       final locationName = (await FlutterTimezone.getLocalTimezone()).identifier;
@@ -88,6 +95,7 @@ class NotificationService {
   }
 
   Future<void> scheduleDailyNotifications(UserProfile profile) async {
+    await init();
     if (!profile.notificationsEnabled) {
       await cancelAll();
       debugPrint('🔕 Notifications disabled.');
@@ -102,25 +110,48 @@ class NotificationService {
 
     if (debugLogsEnabled) debugPrint('📅 Scheduling Daily Meals...');
 
-    await _scheduleNotification(
-      id: 1,
-      title: 'Breakfast Time! 🍳',
-      body: 'Don\'t forget to log your breakfast.',
-      minutesFromMidnight: profile.breakfastTime,
-    );
+    final defaults = [
+      ('Breakfast', profile.breakfastTime),
+      ('Lunch', profile.lunchTime),
+      ('Dinner', profile.dinnerTime),
+    ];
+    final plan = await DatabaseService().getMealPlan();
+    if (plan.isEmpty) {
+      for (final (index, (name, minute)) in defaults.indexed) {
+        await _scheduleReminder(id: index + 1, meal: name, minutesFromMidnight: minute);
+      }
+      return;
+    }
 
-    await _scheduleNotification(
-      id: 2,
-      title: 'Lunch Time! 🥗',
-      body: 'Time to log your lunch.',
-      minutesFromMidnight: profile.lunchTime,
-    );
+    // Planned days remind at their own meal times, the rest at the defaults.
+    for (var day = 1; day <= 7; day++) {
+      final meals = plan.forDay(day);
+      final reminders = meals.isEmpty
+          ? defaults
+          : [for (final meal in meals) (meal.name, meal.minuteOfDay)];
+      for (final (index, (name, minute)) in reminders.indexed) {
+        await _scheduleReminder(
+          id: day * 100 + index,
+          meal: name,
+          minutesFromMidnight: minute,
+          weekday: day,
+        );
+      }
+    }
+  }
 
-    await _scheduleNotification(
-      id: 3,
-      title: 'Dinner Time! 🥩',
-      body: 'Remember to log your dinner.',
-      minutesFromMidnight: profile.dinnerTime,
+  Future<void> _scheduleReminder({
+    required int id,
+    required String meal,
+    required int minutesFromMidnight,
+    int? weekday,
+  }) {
+    return _scheduleNotification(
+      id: id,
+      title: 'Time for ${meal.toLowerCase()}',
+      body: 'Remember to log it when you eat.',
+      minutesFromMidnight: minutesFromMidnight,
+      weekday: weekday,
     );
   }
 
@@ -129,6 +160,7 @@ class NotificationService {
     required String title,
     required String body,
     required int minutesFromMidnight,
+    int? weekday,
   }) async {
     if (minutesFromMidnight < 0 || minutesFromMidnight > 1439) {
       debugPrint('❌ Invalid minutesFromMidnight: $minutesFromMidnight');
@@ -144,8 +176,15 @@ class NotificationService {
       minutesFromMidnight ~/ 60,
       minutesFromMidnight % 60,
     );
-    if (scheduledDate.isBefore(now)) {
-      scheduledDate = scheduledDate.add(const Duration(days: 1));
+    while (scheduledDate.isBefore(now) || (weekday != null && scheduledDate.weekday != weekday)) {
+      scheduledDate = tz.TZDateTime(
+        tz.local,
+        scheduledDate.year,
+        scheduledDate.month,
+        scheduledDate.day + 1,
+        scheduledDate.hour,
+        scheduledDate.minute,
+      );
     }
 
     const androidDetails = AndroidNotificationDetails(
@@ -170,7 +209,8 @@ class NotificationService {
           scheduledDate,
           details,
           androidScheduleMode: mode,
-          matchDateTimeComponents: DateTimeComponents.time,
+          matchDateTimeComponents:
+              weekday == null ? DateTimeComponents.time : DateTimeComponents.dayOfWeekAndTime,
           uiLocalNotificationDateInterpretation:
               UILocalNotificationDateInterpretation.absoluteTime,
         );
@@ -190,6 +230,7 @@ class NotificationService {
   }
 
   Future<void> scheduleTestNotification() async {
+    await init();
     debugPrint('🔍 Checking notification permissions...');
     bool granted;
     try {

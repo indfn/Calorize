@@ -2,7 +2,7 @@ name: calorize
 description: "Calorize - Calorie Tracker"
 publish_to: 'none'
 
-version: 2.1.1+1
+version: 2.2.0+2
 
 environment:
   sdk: ^3.10.1
@@ -13,7 +13,6 @@ dependencies:
 
   cupertino_icons: ^1.0.8
   flutter_animate: ^4.5.2
-  google_fonts: ^6.3.2
   fl_chart: ^1.1.1
   flutter_native_splash: ^2.4.7
   permission_handler: ^12.0.1
@@ -26,7 +25,6 @@ dependencies:
   mobile_scanner: ^5.2.3
   image_picker: ^1.1.2
   openfoodfacts: ^3.1.0
-  google_generative_ai: ^0.4.7
   camera: ^0.11.3
   http: ^1.2.2
   provider: ^6.1.2
@@ -51,3 +49,17 @@ flutter:
 
   assets:
     - assets/
+    - assets/fonts/OFL.txt
+
+  fonts:
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/Inter-Regular.ttf
+        - asset: assets/fonts/Inter-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Inter-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/Inter-Bold.ttf
+          weight: 700
+        - asset: assets/fonts/Inter-ExtraBold.ttf
+          weight: 800

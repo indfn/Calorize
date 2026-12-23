@@ -1,9 +1,7 @@
-import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:calorize/services/food_sourcing_service.dart';
 import 'package:calorize/widgets/food_edit_sheet.dart';
 import 'package:calorize/widgets/analyze_view.dart';
@@ -92,15 +90,9 @@ class _CameraLoggingScreenState extends State<CameraLoggingScreen> {
 
   Future<void> _captureAndAnalyze({required bool fromGallery}) async {
     try {
-      File? imageFile;
-
-      if (fromGallery) {
-        final picked = await ImagePicker().pickImage(source: ImageSource.gallery);
-        if (picked != null) imageFile = File(picked.path);
-      } else {
-        final picked = await ImagePicker().pickImage(source: ImageSource.camera);
-        if (picked != null) imageFile = File(picked.path);
-      }
+      final imageFile = await FoodSourcingService.pickPhoto(
+        fromGallery ? ImageSource.gallery : ImageSource.camera,
+      );
 
       if (imageFile != null && mounted) {
         final file = imageFile;
@@ -176,46 +168,7 @@ class _CameraLoggingScreenState extends State<CameraLoggingScreen> {
             controller: _scannerController,
             onDetect: _onBarcodeDetect,
             overlayBuilder: (context, constraints) {
-              return Stack(
-                children: [
-                  ColorFiltered(
-                    colorFilter: const ColorFilter.mode(
-                      Colors.black54,
-                      BlendMode.srcOut,
-                    ),
-                    child: Stack(
-                      children: [
-                        Container(
-                          decoration: const BoxDecoration(
-                            color: Colors.transparent,
-                            backgroundBlendMode: BlendMode.dstOut,
-                          ),
-                        ),
-                        Center(
-                          child: Container(
-                            width: 300,
-                            height: 150,
-                            decoration: BoxDecoration(
-                              color: Colors.black,
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Center(
-                    child: Container(
-                      width: 300,
-                      height: 150,
-                      decoration: BoxDecoration(
-                        border: Border.all(color: Colors.white, width: 2),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                  ),
-                ],
-              );
+              return const CustomPaint(size: Size.infinite, painter: _ViewfinderPainter());
             },
           ),
 
@@ -255,7 +208,8 @@ class _CameraLoggingScreenState extends State<CameraLoggingScreen> {
                   Center(
                     child: Text(
                       'Point at a barcode',
-                      style: GoogleFonts.inter(
+                      style: TextStyle(
+                        fontFamily: 'Inter',
                         color: Colors.white70,
                         fontSize: 16,
                         fontWeight: FontWeight.w500,
@@ -285,4 +239,29 @@ class _CameraLoggingScreenState extends State<CameraLoggingScreen> {
       ),
     );
   }
+}
+
+/// Dims everything except the area where the barcode should go.
+class _ViewfinderPainter extends CustomPainter {
+  const _ViewfinderPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final window = RRect.fromRectAndRadius(
+      Rect.fromCenter(center: size.center(Offset.zero), width: 300, height: 150),
+      const Radius.circular(12),
+    );
+    canvas
+      ..drawDRRect(RRect.fromRectAndRadius(Offset.zero & size, Radius.zero), window, Paint()..color = Colors.black54)
+      ..drawRRect(
+        window,
+        Paint()
+          ..color = Colors.white
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2,
+      );
+  }
+
+  @override
+  bool shouldRepaint(_ViewfinderPainter oldDelegate) => false;
 }

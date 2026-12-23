@@ -3,6 +3,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:calorize/utils/macro_calculator.dart';
 import 'package:calorize/screens/onboarding/plan_review_screen.dart';
 import 'package:calorize/data/models/ai_provider.dart';
+import 'package:calorize/services/ai_presets.dart';
 
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({super.key});
@@ -62,20 +63,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   void _selectAiPreset(String key) {
     _aiProviderPreset = key;
-    switch (key) {
-      case 'openai':
-        _aiNameController.text = 'OpenAI';
-        _aiModelIdController.text = 'gpt-4o';
-      case 'google':
-        _aiNameController.text = 'Google';
-        _aiModelIdController.text = 'gemini-2.5-flash';
-      case 'anthropic':
-        _aiNameController.text = 'Anthropic';
-        _aiModelIdController.text = 'claude-3-5-sonnet-20241022';
-      case 'custom':
-        _aiNameController.text = '';
-        _aiModelIdController.text = '';
-    }
+    final preset = AiPreset.byId(key);
+    _aiNameController.text = preset?.label ?? '';
+    _aiModelIdController.text = preset?.defaultModel ?? '';
   }
 
   void _updateTotalPages() {
@@ -113,40 +103,17 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       return;
     }
 
-    String baseUrl;
-    String apiType;
-    switch (_aiProviderPreset) {
-      case 'openai':
-        baseUrl = 'https://api.openai.com/v1';
-        apiType = 'openai';
-      case 'google':
-        baseUrl = 'https://generativelanguage.googleapis.com/v1beta';
-        apiType = 'google';
-      case 'anthropic':
-        baseUrl = 'https://api.anthropic.com/v1';
-        apiType = 'anthropic';
-      default:
-        baseUrl = 'https://api.openai.com/v1';
-        apiType = 'openai';
-    }
+    final preset = AiPreset.byId(_aiProviderPreset);
+    if (preset == null) return;
 
     _aiProvider = AIProvider()
-      ..providerId = _aiProviderPreset
-      ..name = _aiNameController.text.isNotEmpty ? _aiNameController.text : _aiProviderPreset
+      ..providerId = preset.id
+      ..name = _aiNameController.text.isNotEmpty ? _aiNameController.text : preset.label
       ..apiKey = key
-      ..baseUrl = baseUrl
-      ..modelId = _aiModelIdController.text
-      ..apiType = apiType
+      ..baseUrl = preset.baseUrl
+      ..modelId = _aiModelIdController.text.trim()
+      ..apiType = preset.id
       ..isEnabled = true;
-  }
-
-  String _getDefaultModelHint() {
-    switch (_aiProviderPreset) {
-      case 'openai': return 'gpt-4o';
-      case 'google': return 'gemini-2.5-flash';
-      case 'anthropic': return 'claude-3-5-sonnet-20241022';
-      default: return 'gpt-4o';
-    }
   }
 
   void _finishOnboarding() {
@@ -775,18 +742,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           ),
           const SizedBox(height: 24),
           Row(
+            spacing: 8,
             children: [
-              _buildAiPresetCard('Google', 'google', Icons.auto_awesome),
-              const SizedBox(width: 8),
-              _buildAiPresetCard('OpenAI', 'openai', Icons.smart_toy_outlined),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              _buildAiPresetCard('Anthropic', 'anthropic', Icons.psychology_outlined),
-              const SizedBox(width: 8),
-              _buildAiPresetCard('Custom', 'custom', Icons.build_outlined),
+              for (final preset in aiPresets)
+                _buildAiPresetCard(preset.label, preset.id, preset.icon),
             ],
           ),
           const SizedBox(height: 20),
@@ -817,7 +776,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             controller: _aiModelIdController,
             decoration: InputDecoration(
               labelText: 'Model ID',
-              hintText: _getDefaultModelHint(),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
               ),
@@ -825,7 +783,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           ),
           const SizedBox(height: 16),
           const Text(
-            'You can skip this and configure providers later in Settings.',
+            'You can add this later in Settings.',
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: 12, color: Colors.grey),
           ),

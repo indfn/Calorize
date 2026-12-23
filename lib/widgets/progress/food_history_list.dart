@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:calorize/data/models/food_log.dart';
 import 'package:calorize/services/database_service.dart';
 import 'package:calorize/widgets/food_edit_sheet.dart';
+import 'package:calorize/widgets/food_thumbnail.dart';
 import 'package:intl/intl.dart';
 
 class FoodHistoryList extends StatefulWidget {
@@ -13,6 +13,7 @@ class FoodHistoryList extends StatefulWidget {
 }
 
 class _FoodHistoryListState extends State<FoodHistoryList> {
+  final _logs = DatabaseService().watchRecentFoodLogs();
   bool _isExpanded = false;
 
   @override
@@ -36,8 +37,9 @@ class _FoodHistoryListState extends State<FoodHistoryList> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                  'Last 7 Days of Eats',
-                  style: GoogleFonts.inter(
+                  'Last 7 days',
+                  style: TextStyle(
+                    fontFamily: 'Inter',
                     fontSize: 18,
                     fontWeight: FontWeight.bold,
                   ),
@@ -52,7 +54,7 @@ class _FoodHistoryListState extends State<FoodHistoryList> {
           if (_isExpanded) ...[
             const SizedBox(height: 16),
             StreamBuilder<List<FoodLog>>(
-              stream: DatabaseService().watchRecentFoodLogs(),
+              stream: _logs,
               builder: (context, snapshot) {
                 if (snapshot.connectionState == ConnectionState.waiting) {
                   return const Center(child: CircularProgressIndicator());
@@ -66,7 +68,7 @@ class _FoodHistoryListState extends State<FoodHistoryList> {
                       padding: const EdgeInsets.all(32.0),
                       child: Text(
                         'No meals logged recently',
-                        style: GoogleFonts.inter(color: Theme.of(context).disabledColor),
+                        style: TextStyle(fontFamily: 'Inter', color: Theme.of(context).disabledColor),
                       ),
                     ),
                   );
@@ -91,16 +93,17 @@ class _FoodHistoryListState extends State<FoodHistoryList> {
                       child: Padding(
                         padding: const EdgeInsets.symmetric(vertical: 12),
                         child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            // Left: food name + timestamp
+                            FoodThumbnail(log.thumbnail, size: 44),
+                            const SizedBox(width: 14),
                             Expanded(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
                                     log.foodName,
-                                    style: GoogleFonts.inter(
+                                    style: TextStyle(
+                                      fontFamily: 'Inter',
                                       fontWeight: FontWeight.w600,
                                       fontSize: 16,
                                     ),
@@ -108,7 +111,8 @@ class _FoodHistoryListState extends State<FoodHistoryList> {
                                   const SizedBox(height: 2),
                                   Text(
                                     DateFormat('EEE, h:mm a').format(log.timestamp),
-                                    style: GoogleFonts.inter(
+                                    style: TextStyle(
+                                      fontFamily: 'Inter',
                                       color: Theme.of(context).textTheme.bodyMedium?.color,
                                       fontSize: 12,
                                     ),
@@ -116,33 +120,10 @@ class _FoodHistoryListState extends State<FoodHistoryList> {
                                 ],
                               ),
                             ),
-                            // Right: calories + macros + edit icon
-                            Row(
-                              mainAxisSize: MainAxisSize.min,
-                              crossAxisAlignment: CrossAxisAlignment.center,
-                              children: [
-                                Column(
-                                  crossAxisAlignment: CrossAxisAlignment.end,
-                                  children: [
-                                    Text(
-                                      '${log.calories} kcal',
-                                      style: GoogleFonts.inter(
-                                        fontWeight: FontWeight.bold,
-                                        fontSize: 14,
-                                      ),
-                                    ),
-                                    Text(
-                                      'P: ${(log.macros.protein ?? 0).toStringAsFixed(1)} | C: ${(log.macros.carbs ?? 0).toStringAsFixed(1)} | F: ${(log.macros.fat ?? 0).toStringAsFixed(1)}',
-                                      style: GoogleFonts.inter(
-                                        color: Theme.of(context).disabledColor,
-                                        fontSize: 10,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(width: 8),
-                                Icon(Icons.edit_outlined, size: 14, color: Theme.of(context).disabledColor),
-                              ],
+                            const SizedBox(width: 12),
+                            Text(
+                              '${log.calories} kcal',
+                              style: const TextStyle(fontFamily: 'Inter', fontWeight: FontWeight.w600, fontSize: 14),
                             ),
                           ],
                         ),

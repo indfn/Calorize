@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:fl_chart/fl_chart.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:calorize/data/models/daily_stat.dart';
 
 class WeightChart extends StatelessWidget {
@@ -24,7 +23,7 @@ class WeightChart extends StatelessWidget {
       return Container(
         height: 200,
         alignment: Alignment.center,
-        child: Text('No weight data available', style: GoogleFonts.inter(color: Theme.of(context).disabledColor)),
+        child: Text('No weight data available', style: TextStyle(fontFamily: 'Inter', color: Theme.of(context).disabledColor)),
       );
     }
 
@@ -68,7 +67,8 @@ class WeightChart extends StatelessWidget {
       children: [
         Text(
           'Goal Progress',
-          style: GoogleFonts.inter(
+          style: TextStyle(
+            fontFamily: 'Inter',
             fontSize: 18,
             fontWeight: FontWeight.bold,
           ),
@@ -111,7 +111,8 @@ class WeightChart extends StatelessWidget {
                       
                       return Text(
                         text,
-                        style: GoogleFonts.inter(
+                        style: TextStyle(
+                          fontFamily: 'Inter',
                           color: Theme.of(context).disabledColor,
                           fontSize: 10,
                         ),

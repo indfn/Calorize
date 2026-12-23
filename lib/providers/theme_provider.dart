@@ -6,42 +6,17 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 class ThemeProvider with ChangeNotifier {
   static const _themeChannel = MethodChannel('com.calorize.app/theme');
-  ThemeMode _themeMode = ThemeMode.system;
-  bool _isLoading = true;
+  ThemeMode _themeMode;
 
   ThemeMode get themeMode => _themeMode;
-  bool get isLoading => _isLoading;
 
-  ThemeProvider() {
-    _loadThemePreference();
-  }
+  ThemeProvider(String? savedMode) : _themeMode = _parse(savedMode);
 
-  Future<void> _loadThemePreference() async {
-    try {
-      final profile = await DatabaseService().getUserProfile();
-      if (profile != null) {
-        final prefs = await SharedPreferences.getInstance();
-        await prefs.setString('themeMode', profile.themeMode);
-        switch (profile.themeMode) {
-          case 'light':
-            _themeMode = ThemeMode.light;
-            break;
-          case 'dark':
-            _themeMode = ThemeMode.dark;
-            break;
-          case 'system':
-          default:
-            _themeMode = ThemeMode.system;
-            break;
-        }
-      }
-    } catch (e) {
-      print('Error loading theme preference: $e');
-    } finally {
-      _isLoading = false;
-      notifyListeners();
-    }
-  }
+  static ThemeMode _parse(String? mode) => switch (mode) {
+        'light' => ThemeMode.light,
+        'dark' => ThemeMode.dark,
+        _ => ThemeMode.system,
+      };
 
   Future<void> setThemeMode(String mode) async {
     try {
@@ -57,29 +32,18 @@ class ThemeProvider with ChangeNotifier {
         final prefs = await SharedPreferences.getInstance();
         await prefs.setString('themeMode', mode);
 
-        switch (mode) {
-          case 'light':
-            _themeMode = ThemeMode.light;
-            break;
-          case 'dark':
-            _themeMode = ThemeMode.dark;
-            break;
-          case 'system':
-          default:
-            _themeMode = ThemeMode.system;
-            break;
-        }
+        _themeMode = _parse(mode);
 
         try {
           await _themeChannel.invokeMethod('setThemeMode', {'themeMode': mode});
         } catch (e) {
-          print('Failed to set native theme mode: $e');
+          debugPrint('Failed to set native theme mode: $e');
         }
         
         notifyListeners();
       }
     } catch (e) {
-      print('Error setting theme mode: $e');
+      debugPrint('Error setting theme mode: $e');
     }
   }
 }

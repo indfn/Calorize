@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 class StatCard extends StatelessWidget {
   final String title;
@@ -59,7 +58,8 @@ class StatCard extends StatelessWidget {
             children: [
               Text(
                 value ?? '0',
-                style: GoogleFonts.inter(
+                style: TextStyle(
+                  fontFamily: 'Inter',
                   fontSize: 48,
                   fontWeight: FontWeight.w700,
                   color: Theme.of(context).textTheme.bodyLarge?.color,
@@ -72,7 +72,8 @@ class StatCard extends StatelessWidget {
                   children: [
                     TextSpan(
                       text: title,
-                      style: GoogleFonts.inter(
+                      style: TextStyle(
+                        fontFamily: 'Inter',
                         fontSize: 16,
                         color: Theme.of(context).textTheme.bodyMedium?.color,
                         fontWeight: FontWeight.w500,
@@ -81,7 +82,8 @@ class StatCard extends StatelessWidget {
                     if (subtitle != null) ...[
                       TextSpan(
                         text: ' $subtitle',
-                        style: GoogleFonts.inter(
+                        style: TextStyle(
+                          fontFamily: 'Inter',
                           fontSize: 16,
                           color: Theme.of(context).textTheme.bodyLarge?.color,
                           fontWeight: FontWeight.w600,
@@ -144,7 +146,8 @@ class StatCard extends StatelessWidget {
                 alignment: Alignment.centerLeft,
                 child: Text(
                   value ?? '0',
-                  style: GoogleFonts.inter(
+                  style: TextStyle(
+                    fontFamily: 'Inter',
                     fontSize: 20,
                     fontWeight: FontWeight.w700,
                     color: Theme.of(context).textTheme.bodyLarge?.color,
@@ -155,7 +158,8 @@ class StatCard extends StatelessWidget {
             if (unit != null)
               Text(
                 unit!,
-                style: GoogleFonts.inter(
+                style: TextStyle(
+                  fontFamily: 'Inter',
                   fontSize: 14,
                   fontWeight: FontWeight.w500,
                   color: Theme.of(context).textTheme.bodyLarge?.color,
@@ -173,7 +177,8 @@ class StatCard extends StatelessWidget {
                 children: [
                   TextSpan(
                     text: title,
-                    style: GoogleFonts.inter(
+                    style: TextStyle(
+                      fontFamily: 'Inter',
                       fontSize: 14,
                       color: Theme.of(context).textTheme.bodyMedium?.color,
                       fontWeight: FontWeight.w500,
@@ -182,7 +187,8 @@ class StatCard extends StatelessWidget {
                   if (subtitle != null) ...[
                     TextSpan(
                       text: ' $subtitle',
-                      style: GoogleFonts.inter(
+                      style: TextStyle(
+                        fontFamily: 'Inter',
                         fontSize: 14,
                         color: Theme.of(context).textTheme.bodyLarge?.color,
                         fontWeight: FontWeight.w600,

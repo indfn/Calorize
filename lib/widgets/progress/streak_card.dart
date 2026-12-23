@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:calorize/data/models/daily_stat.dart';
 import 'package:calorize/data/models/user_profile.dart';
 
@@ -44,7 +43,8 @@ class StreakCard extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             '$streakCount',
-            style: GoogleFonts.inter(
+            style: TextStyle(
+              fontFamily: 'Inter',
               fontSize: 24,
               fontWeight: FontWeight.w700,
               color: streakCount > 0 ? Colors.orange : Theme.of(context).disabledColor,
@@ -52,7 +52,8 @@ class StreakCard extends StatelessWidget {
           ),
           Text(
             'Day streak',
-            style: GoogleFonts.inter(
+            style: TextStyle(
+              fontFamily: 'Inter',
               fontSize: 14,
               fontWeight: FontWeight.w600,
               color: streakCount > 0 ? Colors.orange : Theme.of(context).disabledColor,
@@ -93,7 +94,8 @@ class StreakCard extends StatelessWidget {
           children: [
             Text(
               dayLetter,
-              style: GoogleFonts.inter(
+              style: TextStyle(
+                fontFamily: 'Inter',
                 fontSize: 10,
                 color: Theme.of(context).textTheme.bodyMedium?.color,
               ),

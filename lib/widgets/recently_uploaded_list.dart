@@ -1,8 +1,9 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:calorize/services/database_service.dart';
 import 'package:calorize/data/models/food_log.dart';
 import 'package:calorize/widgets/food_edit_sheet.dart';
+import 'package:calorize/widgets/food_thumbnail.dart';
 
 class RecentlyUploadedList extends StatefulWidget {
   const RecentlyUploadedList({super.key});
@@ -16,20 +17,23 @@ class _RecentlyUploadedListState extends State<RecentlyUploadedList> {
   bool _isLoading = true;
   bool _isExpanded = true;
 
+  late final StreamSubscription<List<FoodLog>> _subscription;
+
   @override
   void initState() {
     super.initState();
-    _loadRecentLogs();
-  }
-
-  Future<void> _loadRecentLogs() async {
-    final logs = await DatabaseService().getRecentFoodLogs();
-    if (mounted) {
+    _subscription = DatabaseService().watchLatestFoodLogs().listen((logs) {
       setState(() {
         _recentLogs = logs;
         _isLoading = false;
       });
-    }
+    });
+  }
+
+  @override
+  void dispose() {
+    _subscription.cancel();
+    super.dispose();
   }
 
   @override
@@ -52,8 +56,9 @@ class _RecentlyUploadedListState extends State<RecentlyUploadedList> {
             child: Row(
               children: [
                 Text(
-                  'Recently uploaded',
-                  style: GoogleFonts.inter(
+                  'Recent meals',
+                  style: TextStyle(
+                    fontFamily: 'Inter',
                     fontSize: 18,
                     fontWeight: FontWeight.w700,
                     color: Theme.of(context).textTheme.bodyLarge?.color,
@@ -81,7 +86,8 @@ class _RecentlyUploadedListState extends State<RecentlyUploadedList> {
                     const SizedBox(height: 8),
                     Text(
                       'No recent meals',
-                      style: GoogleFonts.inter(
+                      style: TextStyle(
+                        fontFamily: 'Inter',
                         fontSize: 14,
                         color: Theme.of(context).textTheme.bodyMedium?.color,
                         fontWeight: FontWeight.w500,
@@ -125,26 +131,14 @@ class _RecentlyUploadedListState extends State<RecentlyUploadedList> {
                     ),
                     child: Row(
                       children: [
-                        // Icon
-                        Container(
-                          width: 48,
-                          height: 48,
-                          decoration: BoxDecoration(
-                            color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                            shape: BoxShape.circle,
-                          ),
-                          child: Icon(
-                            Icons.restaurant_rounded,
-                            size: 24,
-                            color: Theme.of(context).colorScheme.onSurfaceVariant,
-                          ),
-                        ),
+                        FoodThumbnail(log.thumbnail),
                         const SizedBox(width: 16),
                         // Food Name
                         Expanded(
                           child: Text(
                             log.foodName,
-                            style: GoogleFonts.inter(
+                            style: TextStyle(
+                              fontFamily: 'Inter',
                               fontSize: 16,
                               fontWeight: FontWeight.w600,
                               color: Theme.of(context).textTheme.bodyLarge?.color,
@@ -153,15 +147,12 @@ class _RecentlyUploadedListState extends State<RecentlyUploadedList> {
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
-                        // Edit icon hint
-                        Padding(
-                          padding: const EdgeInsets.only(right: 8),
-                          child: Icon(Icons.edit_outlined, size: 16, color: Theme.of(context).disabledColor),
-                        ),
+                        const SizedBox(width: 12),
                         // Calories
                         Text(
-                          '${log.calories} cal',
-                          style: GoogleFonts.inter(
+                          '${log.calories} kcal',
+                          style: TextStyle(
+                            fontFamily: 'Inter',
                             fontSize: 14,
                             fontWeight: FontWeight.w500,
                             color: Theme.of(context).textTheme.bodyMedium?.color,

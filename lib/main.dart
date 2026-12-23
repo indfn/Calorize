@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -22,33 +23,32 @@ void main() async {
   OpenFoodAPIConfiguration.globalCountry = OpenFoodFactsCountry.USA;
 
   await DatabaseService().init();
-  await NotificationService().init();
-  
-  final isar = DatabaseService().isar;
-  final userCount = await isar.userProfiles.count();
+  LicenseRegistry.addLicense(() async* {
+    yield LicenseEntryWithLineBreaks(['Inter'], await rootBundle.loadString('assets/fonts/OFL.txt'));
+  });
 
   final profile = await DatabaseService().getUserProfile();
-  if (profile != null) {
-    await NotificationService().scheduleDailyNotifications(profile);
-  }
-  
-  // Update widgets on app start with latest data
+
+  runApp(MyApp(showOnboarding: profile == null, themeMode: profile?.themeMode));
+
+  // Neither of these is needed to draw the first frame.
+  WidgetsBinding.instance.addPostFrameCallback((_) => _finishStartup(profile));
+}
+
+Future<void> _finishStartup(UserProfile? profile) async {
   try {
+    if (profile != null) await NotificationService().scheduleDailyNotifications(profile);
     await BackgroundService().updateWidgetData();
   } catch (e) {
-    debugPrint('Failed to update widgets on startup: $e');
+    debugPrint('Startup task failed: $e');
   }
-  
-  runApp(MyApp(showOnboarding: userCount == 0));
 }
 
 class MyApp extends StatefulWidget {
   final bool showOnboarding;
-  
-  const MyApp({
-    super.key, 
-    required this.showOnboarding,
-  });
+  final String? themeMode;
+
+  const MyApp({super.key, required this.showOnboarding, this.themeMode});
 
   @override
   State<MyApp> createState() => _MyAppState();
@@ -125,17 +125,9 @@ class _MyAppState extends State<MyApp> {
   @override
   Widget build(BuildContext context) {
     return ChangeNotifierProvider(
-      create: (_) => ThemeProvider(),
+      create: (_) => ThemeProvider(widget.themeMode),
       child: Consumer<ThemeProvider>(
         builder: (context, themeProvider, _) {
-          if (themeProvider.isLoading) {
-            return const MaterialApp(
-              home: Scaffold(
-                body: Center(child: CircularProgressIndicator()),
-              ),
-            );
-          }
-          
           return MaterialApp(
             navigatorKey: _navigatorKey,
             title: 'Calorize',

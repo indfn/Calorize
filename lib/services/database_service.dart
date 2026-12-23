@@ -6,11 +6,16 @@ import 'package:calorize/data/models/user_profile.dart';
 import 'package:calorize/data/models/macro_goal.dart';
 import 'package:calorize/data/models/food_log.dart';
 import 'package:calorize/data/models/daily_stat.dart';
+import 'package:calorize/data/models/planned_meal.dart';
 import 'package:calorize/data/models/ai_provider.dart';
 import 'package:calorize/services/background_service.dart';
+import 'package:calorize/services/food_thumbnails.dart';
+import 'package:calorize/utils/meal_plan.dart';
 import 'package:flutter/foundation.dart';
 
 class DatabaseService {
+  static const schemas = [UserProfileSchema, FoodLogSchema, DailyStatSchema, PlannedMealSchema];
+
   late Isar isar;
 
   // Singleton pattern
@@ -21,18 +26,29 @@ class DatabaseService {
   Future<void> init() async {
     final dir = await getApplicationDocumentsDirectory();
     isar = await Isar.open(
-      [UserProfileSchema, FoodLogSchema, DailyStatSchema],
+      schemas,
       directory: dir.path,
     );
+
+    await FoodThumbnails.init(dir.path);
 
     // All entries retained indefinitely for autofill
   }
 
-  Future<List<FoodLog>> getRecentFoodLogs({int limit = 3}) async {
-    return await isar.foodLogs.where()
-        .sortByTimestampDesc()
+  /// Home screen widgets are best effort: a failure must not fail the save.
+  Future<void> _syncWidgets() async {
+    try {
+      await BackgroundService().updateWidgetData();
+    } catch (e) {
+      debugPrint('Failed to update widgets: $e');
+    }
+  }
+
+  Stream<List<FoodLog>> watchLatestFoodLogs({int limit = 3}) {
+    return isar.foodLogs.where(sort: Sort.desc)
+        .anyTimestamp()
         .limit(limit)
-        .findAll();
+        .watch(fireImmediately: true);
   }
 
   Future<UserProfile?> getUserProfile() async {
@@ -42,20 +58,20 @@ class DatabaseService {
   Future<List<FoodLog>> getTodayFoodLogs() async {
     final now = DateTime.now();
     final startOfDay = DateTime(now.year, now.month, now.day);
-    final endOfDay = startOfDay.add(const Duration(days: 1));
+    final endOfDay = DateTime(now.year, now.month, now.day + 1);
     
-    return await isar.foodLogs.filter()
-        .timestampBetween(startOfDay, endOfDay)
+    return await isar.foodLogs.where()
+        .timestampBetween(startOfDay, endOfDay, includeUpper: false)
         .findAll();
   }
 
   Stream<List<FoodLog>> watchTodayFoodLogs() {
     final now = DateTime.now();
     final startOfDay = DateTime(now.year, now.month, now.day);
-    final endOfDay = startOfDay.add(const Duration(days: 1));
+    final endOfDay = DateTime(now.year, now.month, now.day + 1);
     
-    return isar.foodLogs.filter()
-        .timestampBetween(startOfDay, endOfDay)
+    return isar.foodLogs.where()
+        .timestampBetween(startOfDay, endOfDay, includeUpper: false)
         .watch(fireImmediately: true);
   }
 
@@ -63,7 +79,7 @@ class DatabaseService {
   /// Also calls [evaluateDaySuccess] to update goal tracking.
   Future<void> _recalculateDailyStat(DateTime timestamp) async {
     final date = DateTime(timestamp.year, timestamp.month, timestamp.day);
-    final endOfDay = date.add(const Duration(days: 1));
+    final endOfDay = DateTime(date.year, date.month, date.day + 1);
 
     int totalCalories = 0;
     double totalProtein = 0;
@@ -71,8 +87,8 @@ class DatabaseService {
     double totalFat = 0;
 
     await isar.writeTxn(() async {
-      final logs = await isar.foodLogs.filter()
-          .timestampBetween(date, endOfDay)
+      final logs = await isar.foodLogs.where()
+          .timestampBetween(date, endOfDay, includeUpper: false)
           .findAll();
 
       for (final log in logs) {
@@ -81,7 +97,7 @@ class DatabaseService {
         totalCarbs += log.macros.carbs ?? 0;
         totalFat += log.macros.fat ?? 0;
       }
-      var stat = await isar.dailyStats.filter()
+      var stat = await isar.dailyStats.where()
           .dateEqualTo(date)
           .findFirst();
 
@@ -105,18 +121,33 @@ class DatabaseService {
   }
 
   Future<void> addFoodLog(FoodLog log) async {
+    await _linkToPlan(log);
+    await _attachThumbnail(log);
     await isar.writeTxn(() async {
       await isar.foodLogs.put(log);
     });
 
     await _recalculateDailyStat(log.timestamp);
 
-    // Update home screen widgets
-    try {
-      await BackgroundService().updateWidgetData();
-    } catch (e) {
-      debugPrint('Failed to update widgets: $e');
+    await _syncWidgets();
+  }
+
+  /// Saves the entry's own photo, or reuses the last one of the same food.
+  Future<void> _attachThumbnail(FoodLog log) async {
+    if (log.newThumbnail case final photo?) {
+      log.thumbnail = await FoodThumbnails.save(photo);
+      log.newThumbnail = null;
     }
+    if (log.thumbnail != null) return;
+    final sameFood = await isar.foodLogs
+        .where(sort: Sort.desc)
+        .anyTimestamp()
+        .filter()
+        .thumbnailIsNotNull()
+        .foodNameEqualTo(log.foodName.trim(), caseSensitive: false)
+        .brandNameEqualTo(log.brandName, caseSensitive: false)
+        .findFirst();
+    log.thumbnail = sameFood?.thumbnail;
   }
 
   Future<void> updateFoodLog(FoodLog log) async {
@@ -126,30 +157,24 @@ class DatabaseService {
 
     await _recalculateDailyStat(log.timestamp);
 
-    // Update home screen widgets
-    try {
-      await BackgroundService().updateWidgetData();
-    } catch (e) {
-      debugPrint('Failed to update widgets: $e');
-    }
+    await _syncWidgets();
   }
 
   Future<void> deleteFoodLog(Id id) async {
-    final log = await isar.foodLogs.where().idEqualTo(id).findFirst();
+    final log = await isar.foodLogs.get(id);
     if (log == null) return;
 
     await isar.writeTxn(() async {
       await isar.foodLogs.delete(id);
     });
+    if (log.thumbnail case final name?) {
+      final isShared = await isar.foodLogs.filter().thumbnailEqualTo(name).isNotEmpty();
+      if (!isShared) await FoodThumbnails.delete(name);
+    }
 
     await _recalculateDailyStat(log.timestamp);
 
-    // Update home screen widgets
-    try {
-      await BackgroundService().updateWidgetData();
-    } catch (e) {
-      debugPrint('Failed to update widgets: $e');
-    }
+    await _syncWidgets();
   }
 
   Future<void> logWeight(double weight) async {
@@ -165,7 +190,7 @@ class DatabaseService {
       final now = DateTime.now();
       final date = DateTime(now.year, now.month, now.day);
       
-      final stat = await isar.dailyStats.filter()
+      final stat = await isar.dailyStats.where()
           .dateEqualTo(date)
           .findFirst();
 
@@ -185,7 +210,7 @@ class DatabaseService {
   // Analytics & Stats
 
   Future<DailyStat> _getOrCreateDailyStat(DateTime date) async {
-    var stat = await isar.dailyStats.filter().dateEqualTo(date).findFirst();
+    var stat = await isar.dailyStats.where().dateEqualTo(date).findFirst();
     if (stat == null) {
       stat = DailyStat()..date = date..totalCalories = 0;
       await isar.writeTxn(() => isar.dailyStats.put(stat!));
@@ -201,9 +226,9 @@ class DatabaseService {
     final stat = await _getOrCreateDailyStat(dateOnly);
     
     // Get previous day's rollover
-    final yesterday = dateOnly.subtract(const Duration(days: 1));
+    final yesterday = DateTime(date.year, date.month, date.day - 1);
     final yesterdayStat = await isar.dailyStats
-        .filter()
+        .where()
         .dateEqualTo(yesterday)
         .findFirst();
     
@@ -245,7 +270,7 @@ class DatabaseService {
 
     final today = DateTime.now();
     final todayDate = DateTime(today.year, today.month, today.day);
-    final yesterdayDate = todayDate.subtract(const Duration(days: 1));
+    final yesterdayDate = DateTime(today.year, today.month, today.day - 1);
 
     final tolerance = profile.successTolerance;
 
@@ -274,7 +299,7 @@ class DatabaseService {
     for (var date in datesMetGoal) {
       if (date == currentCheck) {
         streak++;
-        currentCheck = currentCheck.subtract(const Duration(days: 1));
+        currentCheck = DateTime(currentCheck.year, currentCheck.month, currentCheck.day - 1);
       } else {
         break;
       }
@@ -288,13 +313,12 @@ class DatabaseService {
     final profile = await getUserProfile();
     
     // Get start of current week (Monday)
-    final monday = now.subtract(Duration(days: now.weekday - 1));
-    final startOfWeek = DateTime(monday.year, monday.month, monday.day);
-    final endOfWeek = startOfWeek.add(const Duration(days: 7));
+    final startOfWeek = DateTime(now.year, now.month, now.day - now.weekday + 1);
+    final endOfWeek = DateTime(startOfWeek.year, startOfWeek.month, startOfWeek.day + 7);
 
     final stats = await isar.dailyStats
-        .filter()
-        .dateBetween(startOfWeek, endOfWeek)
+        .where()
+        .dateBetween(startOfWeek, endOfWeek, includeUpper: false)
         .findAll();
 
     final Map<DateTime, bool> status = {};
@@ -319,13 +343,12 @@ class DatabaseService {
 
   Future<List<DailyStat>> getWeeklyStats() async {
     final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
     final stats = <DailyStat>[];
 
     for (int i = 6; i >= 0; i--) {
-      final date = today.subtract(Duration(days: i));
+      final date = DateTime(now.year, now.month, now.day - i);
       
-      final stat = await isar.dailyStats.filter()
+      final stat = await isar.dailyStats.where()
           .dateEqualTo(date)
           .findFirst();
           
@@ -347,7 +370,7 @@ class DatabaseService {
     final now = DateTime.now();
     final cutoff = now.subtract(Duration(days: days));
     
-    return isar.dailyStats.filter()
+    return isar.dailyStats.where()
         .dateGreaterThan(cutoff)
         .sortByDate()
         .findAll();
@@ -357,7 +380,7 @@ class DatabaseService {
     final now = DateTime.now();
     final cutoff = now.subtract(Duration(days: days));
     
-    return isar.dailyStats.filter()
+    return isar.dailyStats.where()
         .dateGreaterThan(cutoff)
         .sortByDate()
         .findAll();
@@ -367,7 +390,7 @@ class DatabaseService {
 
   Stream<List<FoodLog>> watchRecentFoodLogs() {
     final cutoff = DateTime.now().subtract(const Duration(days: 7));
-    return isar.foodLogs.filter()
+    return isar.foodLogs.where()
         .timestampGreaterThan(cutoff)
         .sortByTimestampDesc()
         .watch(fireImmediately: true);
@@ -381,73 +404,151 @@ class DatabaseService {
     return weight / (heightM * heightM);
   }
 
-  Future<void> saveWeeklyGoal(int dayOfWeek, MacroGoal goal) async {
-    final profile = await getUserProfile();
-    if (profile == null) return;
+  /// Gives [days] their own goal, or resets them to the default when null.
+  Future<void> setDayGoals(Iterable<int> days, MacroGoal? goal) async {
+    await isar.writeTxn(() async {
+      final profile = await isar.userProfiles.where().findFirst();
+      if (profile == null) return;
+      profile.setDayGoals(days, goal);
+      await isar.userProfiles.put(profile);
+    });
 
-    goal.dayOfWeek = dayOfWeek;
-    profile.weeklyGoals ??= [];
-    final index = profile.weeklyGoals!.indexWhere((g) => g.dayOfWeek == dayOfWeek);
-    if (index >= 0) {
-      profile.weeklyGoals![index] = goal;
-    } else {
-      profile.weeklyGoals!.add(goal);
+    // Today's rollover and success depend on today's goal.
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    if (await isar.dailyStats.where().dateEqualTo(today).count() > 0) {
+      await evaluateDaySuccess(today);
     }
-
-    await isar.writeTxn(() => isar.userProfiles.put(profile));
+    await _syncWidgets();
   }
 
-  Future<void> applyConstantGoals(MacroGoal baseGoal) async {
-    final profile = await getUserProfile();
-    if (profile == null) return;
+  // Meal plan
 
-    profile.weeklyGoals = [];
-    for (int day = 1; day <= 7; day++) {
-      final goal = MacroGoal()
-        ..dayOfWeek = day
-        ..tdeeGoal = baseGoal.tdeeGoal
-        ..proteinGoal = baseGoal.proteinGoal
-        ..carbsGoal = baseGoal.carbsGoal
-        ..fatGoal = baseGoal.fatGoal
-        ..fiberGoal = baseGoal.fiberGoal
-        ..sugarGoal = baseGoal.sugarGoal
-        ..sodiumGoal = baseGoal.sodiumGoal
-        ..proteinPercentage = baseGoal.proteinPercentage
-        ..carbsPercentage = baseGoal.carbsPercentage
-        ..fatPercentage = baseGoal.fatPercentage;
-      profile.weeklyGoals!.add(goal);
-    }
+  Future<List<PlannedMeal>> getMealPlan() => isar.plannedMeals.where().findAll();
 
-    await isar.writeTxn(() => isar.userProfiles.put(profile));
+  Future<void> savePlannedMeal(PlannedMeal meal) =>
+      isar.writeTxn(() => isar.plannedMeals.put(meal));
+
+  Future<void> deletePlannedMeal(Id id) =>
+      isar.writeTxn(() => isar.plannedMeals.delete(id));
+
+  /// Replaces everything planned on [days] with copies of [meals].
+  Future<void> replaceDayMeals(Iterable<int> days, List<PlannedMeal> meals) {
+    return isar.writeTxn(() async {
+      for (final day in days) {
+        await isar.plannedMeals.where().dayOfWeekEqualTo(day).deleteAll();
+        await isar.plannedMeals.putAll([for (final meal in meals) meal.copyToDay(day)]);
+      }
+    });
   }
 
-  Future<void> clearWeeklyGoals() async {
-    final profile = await getUserProfile();
-    if (profile == null) return;
-
-    profile.weeklyGoals = [];
-    await isar.writeTxn(() => isar.userProfiles.put(profile));
-  }
+  Future<void> logPlannedMeal(PlannedMeal meal) =>
+      addFoodLog(meal.toFoodLog(DateTime.now()));
 
   Future<List<FoodLog>> getAllFoodLogs() async {
-    return await isar.foodLogs.where().sortByTimestampDesc().findAll();
+    return await isar.foodLogs.where(sort: Sort.desc).anyTimestamp().findAll();
   }
 
+  /// Diary foods whose name contains [query], newest first, each food once.
   Future<List<FoodLog>> searchFoodLogs(String query) async {
-    if (query.trim().isEmpty) return [];
-    final results = await isar.foodLogs.filter()
-        .foodNameContains(query, caseSensitive: false)
-        .sortByTimestampDesc()
-        .limit(50)
+    final text = query.trim();
+    if (text.isEmpty) return [];
+    // Isar applies limit() before distinct, so the limit comes afterwards.
+    final foods = await isar.foodLogs
+        .where(sort: Sort.desc)
+        .anyTimestamp()
+        .filter()
+        .foodNameContains(text, caseSensitive: false)
+        .distinctByFoodName(caseSensitive: false)
+        .distinctByBrandName(caseSensitive: false)
         .findAll();
-    final seen = <String>{};
-    final unique = <FoodLog>[];
-    for (final log in results) {
-      if (seen.add(log.foodName.toLowerCase())) {
-        unique.add(log);
+    return foods.take(20).toList();
+  }
+
+  /// Suggestions for the food logger. Before anything is typed these are
+  /// today's planned meals that have not been logged yet.
+  Future<List<FoodLog>> suggestFoodsToLog(String query) async {
+    if (query.isEmpty) return _asFoods(await _unloggedMealsToday());
+    return searchFoods(query);
+  }
+
+  /// Suggestions for the meal planner, starting with recent foods.
+  Future<List<FoodLog>> suggestFoodsToPlan(String query) =>
+      query.isEmpty ? getDistinctRecentFoods() : searchFoods(query);
+
+  /// Foods from the diary and the meal plan whose name contains [query].
+  Future<List<FoodLog>> searchFoods(String query) async {
+    final text = query.toLowerCase();
+    final planned = (await getMealPlan()).where((m) => m.foodName.toLowerCase().contains(text));
+    return _eachFoodOnce([...await searchFoodLogs(query), ..._asFoods(planned)]);
+  }
+
+  static List<FoodLog> _asFoods(Iterable<PlannedMeal> meals) =>
+      [for (final meal in meals) meal.toFoodLog(DateTime.now())];
+
+  Future<List<PlannedMeal>> _unloggedMealsToday() async {
+    final meals = (await getMealPlan()).forDay(DateTime.now().weekday);
+    if (meals.isEmpty) return meals;
+    final logged = {for (final log in await getTodayFoodLogs()) log.plannedMealId};
+    return meals.where((meal) => !logged.contains(meal.id)).toList();
+  }
+
+  /// Ticks off today's planned meal when the same food is logged another way.
+  Future<void> _linkToPlan(FoodLog log) async {
+    final now = DateTime.now();
+    final at = log.timestamp;
+    if (log.plannedMealId != null || at.year != now.year || at.month != now.month || at.day != now.day) {
+      return;
+    }
+    final name = log.foodName.trim().toLowerCase();
+    for (final meal in await _unloggedMealsToday()) {
+      if (meal.foodName.toLowerCase() == name) {
+        log.plannedMealId = meal.id;
+        return;
       }
     }
-    return unique.take(20).toList();
+  }
+
+  /// The latest different foods in the diary, newest first.
+  Future<List<FoodLog>> getDistinctRecentFoods({int limit = 10}) async {
+    final foods = await isar.foodLogs
+        .where(sort: Sort.desc)
+        .anyTimestamp()
+        .distinctByFoodName(caseSensitive: false)
+        .distinctByBrandName(caseSensitive: false)
+        .findAll();
+    return foods.take(limit).toList();
+  }
+
+  static List<FoodLog> _eachFoodOnce(Iterable<FoodLog> foods) {
+    final seen = <(String, String)>{};
+    return [
+      for (final food in foods)
+        if (seen.add((food.foodName.toLowerCase(), (food.brandName ?? '').toLowerCase()))) food,
+    ];
+  }
+
+  Future<Map<String, String>> _exportThumbnails(List<FoodLog> logs) async {
+    final result = <String, String>{};
+    for (final name in {for (final log in logs) log.thumbnail}) {
+      final file = FoodThumbnails.file(name);
+      if (file != null && await file.exists()) result[name!] = base64Encode(await file.readAsBytes());
+    }
+    return result;
+  }
+
+  /// Restores exported photos and returns the names that are now available.
+  Future<Set<String>> _importThumbnails(Object? data) async {
+    final names = <String>{};
+    if (data is! Map<String, dynamic>) return names;
+    for (final MapEntry(key: name, value: photo) in data.entries) {
+      try {
+        if (await FoodThumbnails.save(base64Decode(photo as String), name: name) != null) names.add(name);
+      } catch (e) {
+        debugPrint('Skipped a damaged thumbnail: $e');
+      }
+    }
+    return names;
   }
 
   Future<String> exportFoodLogsAsJson() async {
@@ -466,7 +567,34 @@ class DatabaseService {
         'height': profile.height,
         'weight': profile.weight,
         'activityLevel': profile.activityLevel,
+        'weeklyGoals': [
+          for (final goal in profile.weeklyGoals ?? const <MacroGoal>[])
+            {
+              'dayOfWeek': goal.dayOfWeek,
+              'calories': goal.tdeeGoal,
+              'protein': goal.proteinGoal,
+              'carbs': goal.carbsGoal,
+              'fat': goal.fatGoal,
+            },
+        ],
       } : null,
+      'mealPlan': [
+        for (final meal in await getMealPlan())
+          {
+            'dayOfWeek': meal.dayOfWeek,
+            'minuteOfDay': meal.minuteOfDay,
+            'name': meal.name,
+            'foods': meal.foods,
+            'calories': meal.calories,
+            'protein': meal.protein,
+            'carbs': meal.carbs,
+            'fat': meal.fat,
+            'brandName': meal.brandName,
+            'fiber': meal.fiber,
+            'sugar': meal.sugar,
+            'sodium': meal.sodium,
+          },
+      ],
       'foodLogs': logs.map((log) => {
         'foodName': log.foodName,
         'brandName': log.brandName,
@@ -478,7 +606,9 @@ class DatabaseService {
         'sugar': log.macros.sugar,
         'sodium': log.macros.sodium,
         'timestamp': log.timestamp.toIso8601String(),
+        'thumbnail': log.thumbnail,
       }).toList(),
+      'thumbnails': await _exportThumbnails(logs),
       'dailyStats': stats.map((stat) => {
         'date': stat.date.toIso8601String(),
         'totalCalories': stat.totalCalories,
@@ -499,10 +629,10 @@ class DatabaseService {
     final sevenDaysAgo = DateTime(now.year, now.month, now.day - 7);
 
     await isar.writeTxn(() async {
-      await isar.foodLogs.filter()
+      await isar.foodLogs.where()
           .timestampGreaterThan(sevenDaysAgo)
           .deleteAll();
-      await isar.dailyStats.filter()
+      await isar.dailyStats.where()
           .dateGreaterThan(sevenDaysAgo)
           .deleteAll();
     });
@@ -585,6 +715,8 @@ class DatabaseService {
     });
   }
 
+  static bool _isWeekday(Object? value) => value is int && value >= 1 && value <= 7;
+
   Future<void> importFoodLogsFromJson(String jsonString) async {
     final Map<String, dynamic> data = json.decode(jsonString);
     
@@ -601,10 +733,48 @@ class DatabaseService {
         profile.height = (profileData['height'] as num?)?.toDouble() ?? profile.height;
         profile.weight = (profileData['weight'] as num?)?.toDouble() ?? profile.weight;
         profile.activityLevel = profileData['activityLevel'] ?? profile.activityLevel;
+        final weeklyGoals = profileData['weeklyGoals'];
+        if (weeklyGoals is List) {
+          profile.weeklyGoals = [
+            for (final goal in weeklyGoals.whereType<Map<String, dynamic>>())
+              if (_isWeekday(goal['dayOfWeek']))
+                MacroGoal()
+                  ..dayOfWeek = goal['dayOfWeek'] as int
+                  ..tdeeGoal = (goal['calories'] as num?)?.toInt()
+                  ..proteinGoal = (goal['protein'] as num?)?.toDouble()
+                  ..carbsGoal = (goal['carbs'] as num?)?.toDouble()
+                  ..fatGoal = (goal['fat'] as num?)?.toDouble(),
+          ];
+        }
         await isar.writeTxn(() => isar.userProfiles.put(profile));
       }
     }
 
+    final mealPlan = [
+      for (final meal in (data['mealPlan'] as List<dynamic>? ?? []).whereType<Map<String, dynamic>>())
+        if (_isWeekday(meal['dayOfWeek']))
+          PlannedMeal()
+            ..dayOfWeek = meal['dayOfWeek'] as int
+            ..minuteOfDay = ((meal['minuteOfDay'] as num?)?.toInt() ?? 720).clamp(0, 1439)
+            ..name = meal['name'] as String? ?? 'Meal'
+            ..foods = meal['foods'] as String?
+            ..calories = (meal['calories'] as num?)?.toInt() ?? 0
+            ..protein = (meal['protein'] as num?)?.toDouble() ?? 0
+            ..carbs = (meal['carbs'] as num?)?.toDouble() ?? 0
+            ..fat = (meal['fat'] as num?)?.toDouble() ?? 0
+            ..brandName = meal['brandName'] as String?
+            ..fiber = (meal['fiber'] as num?)?.toDouble()
+            ..sugar = (meal['sugar'] as num?)?.toDouble()
+            ..sodium = (meal['sodium'] as num?)?.toDouble(),
+    ];
+    if (mealPlan.isNotEmpty) {
+      await isar.writeTxn(() async {
+        await isar.plannedMeals.clear();
+        await isar.plannedMeals.putAll(mealPlan);
+      });
+    }
+
+    final thumbnails = await _importThumbnails(data['thumbnails']);
     final foodLogsList = data['foodLogs'] as List<dynamic>? ?? [];
     final dailyStatsList = data['dailyStats'] as List<dynamic>? ?? [];
 
@@ -627,9 +797,10 @@ class DatabaseService {
         final timestamp = DateTime.parse(timestampStr);
 
         // Duplicate check based on name and timestamp
-        final existingLog = await isar.foodLogs.filter()
-            .foodNameEqualTo(foodName)
+        final existingLog = await isar.foodLogs.where()
             .timestampEqualTo(timestamp)
+            .filter()
+            .foodNameEqualTo(foodName)
             .findFirst();
 
         if (existingLog == null) {
@@ -646,7 +817,8 @@ class DatabaseService {
             ..brandName = brandName
             ..calories = calories
             ..timestamp = timestamp
-            ..macros = macros;
+            ..macros = macros
+            ..thumbnail = thumbnails.contains(logItem['thumbnail']) ? logItem['thumbnail'] as String : null;
 
           await isar.foodLogs.put(newLog);
         }
@@ -668,7 +840,7 @@ class DatabaseService {
         final bmi = (statItem['bmi'] as num?)?.toDouble();
 
         // Duplicate check based on date
-        final existingStat = await isar.dailyStats.filter()
+        final existingStat = await isar.dailyStats.where()
             .dateEqualTo(date)
             .findFirst();
 
@@ -697,12 +869,7 @@ class DatabaseService {
       }
     });
 
-    // Update widgets data
-    try {
-      await BackgroundService().updateWidgetData();
-    } catch (e) {
-      debugPrint('Failed to update widgets during import: $e');
-    }
+    await _syncWidgets();
   }
 
   Future<void> resetAllData() async {
@@ -710,7 +877,9 @@ class DatabaseService {
       await isar.userProfiles.clear();
       await isar.foodLogs.clear();
       await isar.dailyStats.clear();
+      await isar.plannedMeals.clear();
     });
-    await BackgroundService().updateWidgetData();
+    await FoodThumbnails.deleteAll();
+    await _syncWidgets();
   }
 }

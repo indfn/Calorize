@@ -38,8 +38,18 @@ const FoodLogSchema = CollectionSchema(
       type: IsarType.object,
       target: r'Macros',
     ),
-    r'timestamp': PropertySchema(
+    r'plannedMealId': PropertySchema(
       id: 4,
+      name: r'plannedMealId',
+      type: IsarType.long,
+    ),
+    r'thumbnail': PropertySchema(
+      id: 5,
+      name: r'thumbnail',
+      type: IsarType.string,
+    ),
+    r'timestamp': PropertySchema(
+      id: 6,
       name: r'timestamp',
       type: IsarType.dateTime,
     )
@@ -49,7 +59,21 @@ const FoodLogSchema = CollectionSchema(
   deserialize: _foodLogDeserialize,
   deserializeProp: _foodLogDeserializeProp,
   idName: r'id',
-  indexes: {},
+  indexes: {
+    r'timestamp': IndexSchema(
+      id: 1852253767416892198,
+      name: r'timestamp',
+      unique: false,
+      replace: false,
+      properties: [
+        IndexPropertySchema(
+          name: r'timestamp',
+          type: IndexType.value,
+          caseSensitive: false,
+        )
+      ],
+    )
+  },
   links: {},
   embeddedSchemas: {r'Macros': MacrosSchema},
   getId: _foodLogGetId,
@@ -73,6 +97,12 @@ int _foodLogEstimateSize(
   bytesCount += 3 + object.foodName.length * 3;
   bytesCount += 3 +
       MacrosSchema.estimateSize(object.macros, allOffsets[Macros]!, allOffsets);
+  {
+    final value = object.thumbnail;
+    if (value != null) {
+      bytesCount += 3 + value.length * 3;
+    }
+  }
   return bytesCount;
 }
 
@@ -91,7 +121,9 @@ void _foodLogSerialize(
     MacrosSchema.serialize,
     object.macros,
   );
-  writer.writeDateTime(offsets[4], object.timestamp);
+  writer.writeLong(offsets[4], object.plannedMealId);
+  writer.writeString(offsets[5], object.thumbnail);
+  writer.writeDateTime(offsets[6], object.timestamp);
 }
 
 FoodLog _foodLogDeserialize(
@@ -111,7 +143,9 @@ FoodLog _foodLogDeserialize(
         allOffsets,
       ) ??
       Macros();
-  object.timestamp = reader.readDateTime(offsets[4]);
+  object.plannedMealId = reader.readLongOrNull(offsets[4]);
+  object.thumbnail = reader.readStringOrNull(offsets[5]);
+  object.timestamp = reader.readDateTime(offsets[6]);
   return object;
 }
 
@@ -136,6 +170,10 @@ P _foodLogDeserializeProp<P>(
           ) ??
           Macros()) as P;
     case 4:
+      return (reader.readLongOrNull(offset)) as P;
+    case 5:
+      return (reader.readStringOrNull(offset)) as P;
+    case 6:
       return (reader.readDateTime(offset)) as P;
     default:
       throw IsarError('Unknown property with id $propertyId');
@@ -158,6 +196,14 @@ extension FoodLogQueryWhereSort on QueryBuilder<FoodLog, FoodLog, QWhere> {
   QueryBuilder<FoodLog, FoodLog, QAfterWhere> anyId() {
     return QueryBuilder.apply(this, (query) {
       return query.addWhereClause(const IdWhereClause.any());
+    });
+  }
+
+  QueryBuilder<FoodLog, FoodLog, QAfterWhere> anyTimestamp() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addWhereClause(
+        const IndexWhereClause.any(indexName: r'timestamp'),
+      );
     });
   }
 }
@@ -223,6 +269,96 @@ extension FoodLogQueryWhere on QueryBuilder<FoodLog, FoodLog, QWhereClause> {
         lower: lowerId,
         includeLower: includeLower,
         upper: upperId,
+        includeUpper: includeUpper,
+      ));
+    });
+  }
+
+  QueryBuilder<FoodLog, FoodLog, QAfterWhereClause> timestampEqualTo(
+      DateTime timestamp) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addWhereClause(IndexWhereClause.equalTo(
+        indexName: r'timestamp',
+        value: [timestamp],
+      ));
+    });
+  }
+
+  QueryBuilder<FoodLog, FoodLog, QAfterWhereClause> timestampNotEqualTo(
+      DateTime timestamp) {
+    return QueryBuilder.apply(this, (query) {
+      if (query.whereSort == Sort.asc) {
+        return query
+            .addWhereClause(IndexWhereClause.between(
+              indexName: r'timestamp',
+              lower: [],
+              upper: [timestamp],
+              includeUpper: false,
+            ))
+            .addWhereClause(IndexWhereClause.between(
+              indexName: r'timestamp',
+              lower: [timestamp],
+              includeLower: false,
+              upper: [],
+            ));
+      } else {
+        return query
+            .addWhereClause(IndexWhereClause.between(
+              indexName: r'timestamp',
+              lower: [timestamp],
+              includeLower: false,
+              upper: [],
+            ))
+            .addWhereClause(IndexWhereClause.between(
+              indexName: r'timestamp',
+              lower: [],
+              upper: [timestamp],
+              includeUpper: false,
+            ));
+      }
+    });
+  }
+
+  QueryBuilder<FoodLog, FoodLog, QAfterWhereClause> timestampGreaterThan(
+    DateTime timestamp, {
+    bool include = false,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addWhereClause(IndexWhereClause.between(
+        indexName: r'timestamp',
+        lower: [timestamp],
+        includeLower: include,
+        upper: [],
+      ));
+    });
+  }
+
+  QueryBuilder<FoodLog, FoodLog, QAfterWhereClause> timestampLessThan(
+    DateTime timestamp, {
+    bool include = false,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addWhereClause(IndexWhereClause.between(
+        indexName: r'timestamp',
+        lower: [],
+        upper: [timestamp],
+        includeUpper: include,
+      ));
+    });
+  }
+
+  QueryBuilder<FoodLog, FoodLog, QAfterWhereClause> timestampBetween(
+    DateTime lowerTimestamp,
+    DateTime upperTimestamp, {
+    bool includeLower = true,
+    bool includeUpper = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addWhereClause(IndexWhereClause.between(
+        indexName: r'timestamp',
+        lower: [lowerTimestamp],
+        includeLower: includeLower,
+        upper: [upperTimestamp],
         includeUpper: includeUpper,
       ));
     });
@@ -612,6 +748,223 @@ extension FoodLogQueryFilter
     });
   }
 
+  QueryBuilder<FoodLog, FoodLog, QAfterFilterCondition> plannedMealIdIsNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(const FilterCondition.isNull(
+        property: r'plannedMealId',
+      ));
+    });
+  }
+
+  QueryBuilder<FoodLog, FoodLog, QAfterFilterCondition>
+      plannedMealIdIsNotNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(const FilterCondition.isNotNull(
+        property: r'plannedMealId',
+      ));
+    });
+  }
+
+  QueryBuilder<FoodLog, FoodLog, QAfterFilterCondition> plannedMealIdEqualTo(
+      int? value) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.equalTo(
+        property: r'plannedMealId',
+        value: value,
+      ));
+    });
+  }
+
+  QueryBuilder<FoodLog, FoodLog, QAfterFilterCondition>
+      plannedMealIdGreaterThan(
+    int? value, {
+    bool include = false,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.greaterThan(
+        include: include,
+        property: r'plannedMealId',
+        value: value,
+      ));
+    });
+  }
+
+  QueryBuilder<FoodLog, FoodLog, QAfterFilterCondition> plannedMealIdLessThan(
+    int? value, {
+    bool include = false,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.lessThan(
+        include: include,
+        property: r'plannedMealId',
+        value: value,
+      ));
+    });
+  }
+
+  QueryBuilder<FoodLog, FoodLog, QAfterFilterCondition> plannedMealIdBetween(
+    int? lower,
+    int? upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.between(
+        property: r'plannedMealId',
+        lower: lower,
+        includeLower: includeLower,
+        upper: upper,
+        includeUpper: includeUpper,
+      ));
+    });
+  }
+
+  QueryBuilder<FoodLog, FoodLog, QAfterFilterCondition> thumbnailIsNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(const FilterCondition.isNull(
+        property: r'thumbnail',
+      ));
+    });
+  }
+
+  QueryBuilder<FoodLog, FoodLog, QAfterFilterCondition> thumbnailIsNotNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(const FilterCondition.isNotNull(
+        property: r'thumbnail',
+      ));
+    });
+  }
+
+  QueryBuilder<FoodLog, FoodLog, QAfterFilterCondition> thumbnailEqualTo(
+    String? value, {
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.equalTo(
+        property: r'thumbnail',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<FoodLog, FoodLog, QAfterFilterCondition> thumbnailGreaterThan(
+    String? value, {
+    bool include = false,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.greaterThan(
+        include: include,
+        property: r'thumbnail',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<FoodLog, FoodLog, QAfterFilterCondition> thumbnailLessThan(
+    String? value, {
+    bool include = false,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.lessThan(
+        include: include,
+        property: r'thumbnail',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<FoodLog, FoodLog, QAfterFilterCondition> thumbnailBetween(
+    String? lower,
+    String? upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.between(
+        property: r'thumbnail',
+        lower: lower,
+        includeLower: includeLower,
+        upper: upper,
+        includeUpper: includeUpper,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<FoodLog, FoodLog, QAfterFilterCondition> thumbnailStartsWith(
+    String value, {
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.startsWith(
+        property: r'thumbnail',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<FoodLog, FoodLog, QAfterFilterCondition> thumbnailEndsWith(
+    String value, {
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.endsWith(
+        property: r'thumbnail',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<FoodLog, FoodLog, QAfterFilterCondition> thumbnailContains(
+      String value,
+      {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.contains(
+        property: r'thumbnail',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<FoodLog, FoodLog, QAfterFilterCondition> thumbnailMatches(
+      String pattern,
+      {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.matches(
+        property: r'thumbnail',
+        wildcard: pattern,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<FoodLog, FoodLog, QAfterFilterCondition> thumbnailIsEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.equalTo(
+        property: r'thumbnail',
+        value: '',
+      ));
+    });
+  }
+
+  QueryBuilder<FoodLog, FoodLog, QAfterFilterCondition> thumbnailIsNotEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.greaterThan(
+        property: r'thumbnail',
+        value: '',
+      ));
+    });
+  }
+
   QueryBuilder<FoodLog, FoodLog, QAfterFilterCondition> timestampEqualTo(
       DateTime value) {
     return QueryBuilder.apply(this, (query) {
@@ -716,6 +1069,30 @@ extension FoodLogQuerySortBy on QueryBuilder<FoodLog, FoodLog, QSortBy> {
     });
   }
 
+  QueryBuilder<FoodLog, FoodLog, QAfterSortBy> sortByPlannedMealId() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'plannedMealId', Sort.asc);
+    });
+  }
+
+  QueryBuilder<FoodLog, FoodLog, QAfterSortBy> sortByPlannedMealIdDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'plannedMealId', Sort.desc);
+    });
+  }
+
+  QueryBuilder<FoodLog, FoodLog, QAfterSortBy> sortByThumbnail() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'thumbnail', Sort.asc);
+    });
+  }
+
+  QueryBuilder<FoodLog, FoodLog, QAfterSortBy> sortByThumbnailDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'thumbnail', Sort.desc);
+    });
+  }
+
   QueryBuilder<FoodLog, FoodLog, QAfterSortBy> sortByTimestamp() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'timestamp', Sort.asc);
@@ -779,6 +1156,30 @@ extension FoodLogQuerySortThenBy
     });
   }
 
+  QueryBuilder<FoodLog, FoodLog, QAfterSortBy> thenByPlannedMealId() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'plannedMealId', Sort.asc);
+    });
+  }
+
+  QueryBuilder<FoodLog, FoodLog, QAfterSortBy> thenByPlannedMealIdDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'plannedMealId', Sort.desc);
+    });
+  }
+
+  QueryBuilder<FoodLog, FoodLog, QAfterSortBy> thenByThumbnail() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'thumbnail', Sort.asc);
+    });
+  }
+
+  QueryBuilder<FoodLog, FoodLog, QAfterSortBy> thenByThumbnailDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'thumbnail', Sort.desc);
+    });
+  }
+
   QueryBuilder<FoodLog, FoodLog, QAfterSortBy> thenByTimestamp() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'timestamp', Sort.asc);
@@ -811,6 +1212,19 @@ extension FoodLogQueryWhereDistinct
       {bool caseSensitive = true}) {
     return QueryBuilder.apply(this, (query) {
       return query.addDistinctBy(r'foodName', caseSensitive: caseSensitive);
+    });
+  }
+
+  QueryBuilder<FoodLog, FoodLog, QDistinct> distinctByPlannedMealId() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addDistinctBy(r'plannedMealId');
+    });
+  }
+
+  QueryBuilder<FoodLog, FoodLog, QDistinct> distinctByThumbnail(
+      {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addDistinctBy(r'thumbnail', caseSensitive: caseSensitive);
     });
   }
 
@@ -850,6 +1264,18 @@ extension FoodLogQueryProperty
   QueryBuilder<FoodLog, Macros, QQueryOperations> macrosProperty() {
     return QueryBuilder.apply(this, (query) {
       return query.addPropertyName(r'macros');
+    });
+  }
+
+  QueryBuilder<FoodLog, int?, QQueryOperations> plannedMealIdProperty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addPropertyName(r'plannedMealId');
+    });
+  }
+
+  QueryBuilder<FoodLog, String?, QQueryOperations> thumbnailProperty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addPropertyName(r'thumbnail');
     });
   }
 

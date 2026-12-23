@@ -1,9 +1,7 @@
-import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:calorize/data/models/food_log.dart';
 import 'package:calorize/services/database_service.dart';
-import 'package:calorize/widgets/food_autofill_overlay.dart';
+import 'package:calorize/widgets/food_name_field.dart';
 
 class FoodEditSheet extends StatefulWidget {
   final FoodLog? initialLog;
@@ -29,14 +27,7 @@ class _FoodEditSheetState extends State<FoodEditSheet> {
   late TextEditingController _sodiumController;
 
   bool _showMicros = false;
-
-  final _nameKey = GlobalKey();
-  final _nameFocusNode = FocusNode();
-  final _nameLayerLink = LayerLink();
-  final _overlayController = OverlayPortalController();
-  Timer? _debounceTimer;
-  List<FoodLog> _suggestions = [];
-  bool _isAutofilling = false;
+  bool _isSaving = false;
 
   bool get _isEditing => widget.initialLog?.id != null && widget.initialLog!.id > 0;
 
@@ -56,16 +47,10 @@ class _FoodEditSheetState extends State<FoodEditSheet> {
     _fiberController = TextEditingController(text: log?.macros.fiber?.toStringAsFixed(1) ?? '');
     _sugarController = TextEditingController(text: log?.macros.sugar?.toStringAsFixed(1) ?? '');
     _sodiumController = TextEditingController(text: log?.macros.sodium?.toStringAsFixed(1) ?? '');
-
-    _nameFocusNode.addListener(_onFocusChanged);
-    _nameController.addListener(_onNameChanged);
   }
 
   @override
   void dispose() {
-    _nameFocusNode.removeListener(_onFocusChanged);
-    _nameFocusNode.dispose();
-    _nameController.removeListener(_onNameChanged);
     _nameController.dispose();
     _brandController.dispose();
     _caloriesController.dispose();
@@ -75,54 +60,11 @@ class _FoodEditSheetState extends State<FoodEditSheet> {
     _fiberController.dispose();
     _sugarController.dispose();
     _sodiumController.dispose();
-    _debounceTimer?.cancel();
     super.dispose();
   }
 
-  void _onFocusChanged() {
-    if (!_nameFocusNode.hasFocus && !_isAutofilling) {
-      _overlayController.hide();
-      _debounceTimer?.cancel();
-      setState(() => _suggestions = []);
-    }
-  }
-
-  void _onNameChanged() {
-    if (_isAutofilling) return;
-    _debounceTimer?.cancel();
-    final text = _nameController.text.trim();
-    if (text.isEmpty) {
-      setState(() => _suggestions = []);
-      _overlayController.hide();
-      return;
-    }
-    _debounceTimer = Timer(const Duration(milliseconds: 300), () {
-      _performSearch(text);
-    });
-  }
-
-  Future<void> _performSearch(String text) async {
-    try {
-      final results = await DatabaseService().searchFoodLogs(text);
-      if (mounted && _nameController.text.trim() == text) {
-        setState(() => _suggestions = results);
-        if (results.isNotEmpty && _nameFocusNode.hasFocus) {
-          _overlayController.show();
-        } else {
-          _overlayController.hide();
-        }
-      }
-    } catch (e) {
-      debugPrint('Autofill search failed: $e');
-    }
-  }
-
   void _onSuggestionSelected(FoodLog log) {
-    _isAutofilling = true;
-    _overlayController.hide();
-    _debounceTimer?.cancel();
     setState(() {
-      _suggestions = [];
       _nameController.text = log.foodName;
       _brandController.text = log.brandName ?? '';
       _caloriesController.text = log.calories.toString();
@@ -133,12 +75,11 @@ class _FoodEditSheetState extends State<FoodEditSheet> {
       _sugarController.text = log.macros.sugar?.toStringAsFixed(1) ?? '';
       _sodiumController.text = log.macros.sodium?.toStringAsFixed(1) ?? '';
     });
-    _nameFocusNode.unfocus();
-    _isAutofilling = false;
   }
 
   Future<void> _saveLog() async {
-    if (!_formKey.currentState!.validate()) return;
+    if (_isSaving || !_formKey.currentState!.validate()) return;
+    _isSaving = true; // A second tap must not log the meal twice.
 
     final name = _nameController.text.trim();
     final brand = _brandController.text.trim();
@@ -162,7 +103,10 @@ class _FoodEditSheetState extends State<FoodEditSheet> {
       ..macros.fat = fat
       ..macros.fiber = fiber
       ..macros.sugar = sugar
-      ..macros.sodium = sodium;
+      ..macros.sodium = sodium
+      ..plannedMealId = widget.initialLog?.plannedMealId
+      ..thumbnail = widget.initialLog?.thumbnail
+      ..newThumbnail = widget.initialLog?.newThumbnail;
 
     if (_isEditing) {
       // Edit mode: preserve existing id and timestamp
@@ -245,58 +189,18 @@ class _FoodEditSheetState extends State<FoodEditSheet> {
               const SizedBox(height: 24),
               
               // Name & Brand
-              OverlayPortal(
-                controller: _overlayController,
-                overlayChildBuilder: (_) {
-                  if (_suggestions.isEmpty) {
-                    return const SizedBox.shrink();
-                  }
-                  final renderBox = _nameKey.currentContext?.findRenderObject() as RenderBox?;
-                  final targetWidth = renderBox?.size.width;
-                  if (targetWidth == null || targetWidth <= 0) {
-                    return const SizedBox.shrink();
-                  }
-                  return Stack(
-                    children: [
-                      GestureDetector(
-                        onTap: () {
-                          _overlayController.hide();
-                          _nameFocusNode.unfocus();
-                        },
-                        behavior: HitTestBehavior.opaque,
-                        child: Container(color: Colors.transparent),
-                      ),
-                      CompositedTransformFollower(
-                        link: _nameLayerLink,
-                        targetAnchor: Alignment.bottomLeft,
-                        followerAnchor: Alignment.topLeft,
-                        child: SizedBox(
-                          width: targetWidth,
-                          child: FoodAutofillOverlay(
-                            suggestions: _suggestions,
-                            onSelected: _onSuggestionSelected,
-                          ),
-                        ),
-                      ),
-                    ],
-                  );
-                },
-                child: CompositedTransformTarget(
-                  link: _nameLayerLink,
-                  child: TextFormField(
-                  key: _nameKey,
-                    controller: _nameController,
-                    focusNode: _nameFocusNode,
-                    decoration: InputDecoration(
-                      labelText: 'Food Name',
-                      hintText: 'e.g. Apple',
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                      filled: true,
-                      fillColor: Theme.of(context).colorScheme.surfaceContainerHighest,
-                    ),
-                    validator: (val) => val == null || val.isEmpty ? 'Required' : null,
-                  ),
+              FoodNameField(
+                controller: _nameController,
+                search: DatabaseService().suggestFoodsToLog,
+                onSelected: _onSuggestionSelected,
+                decoration: InputDecoration(
+                  labelText: 'Food Name',
+                  hintText: 'e.g. Apple',
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                  filled: true,
+                  fillColor: Theme.of(context).colorScheme.surfaceContainerHighest,
                 ),
+                validator: (val) => val == null || val.isEmpty ? 'Required' : null,
               ),
               const SizedBox(height: 16),
               TextFormField(
@@ -314,13 +218,13 @@ class _FoodEditSheetState extends State<FoodEditSheet> {
               // Calories (Big)
               Text(
                 'Calories',
-                style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w600, color: Theme.of(context).textTheme.bodyMedium?.color),
+                style: TextStyle(fontFamily: 'Inter', fontSize: 14, fontWeight: FontWeight.w600, color: Theme.of(context).textTheme.bodyMedium?.color),
               ),
               const SizedBox(height: 8),
               TextFormField(
                 controller: _caloriesController,
                 keyboardType: TextInputType.number,
-                style: GoogleFonts.inter(fontSize: 32, fontWeight: FontWeight.w700),
+                style: TextStyle(fontFamily: 'Inter', fontSize: 32, fontWeight: FontWeight.w700),
                 decoration: InputDecoration(
                   hintText: '0',
                   suffixText: 'kcal',
@@ -359,7 +263,7 @@ class _FoodEditSheetState extends State<FoodEditSheet> {
                     children: [
                       Text(
                         'More Details',
-                        style: GoogleFonts.inter(fontWeight: FontWeight.w600, color: Theme.of(context).textTheme.bodyLarge?.color),
+                        style: TextStyle(fontFamily: 'Inter', fontWeight: FontWeight.w600, color: Theme.of(context).textTheme.bodyLarge?.color),
                       ),
                       Icon(_showMicros ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down),
                     ],
@@ -397,7 +301,7 @@ class _FoodEditSheetState extends State<FoodEditSheet> {
                   ),
                   child: Text(
                     _isEditing ? 'Update Meal' : 'Log Meal',
-                    style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.w600),
+                    style: TextStyle(fontFamily: 'Inter', fontSize: 16, fontWeight: FontWeight.w600),
                   ),
                 ),
               ),
@@ -417,7 +321,7 @@ class _FoodEditSheetState extends State<FoodEditSheet> {
                     ),
                     child: Text(
                       'Delete entry',
-                      style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w600),
+                      style: TextStyle(fontFamily: 'Inter', fontSize: 14, fontWeight: FontWeight.w600),
                     ),
                   ),
                 ),
@@ -433,7 +337,7 @@ class _FoodEditSheetState extends State<FoodEditSheet> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: GoogleFonts.inter(fontSize: 12, color: Theme.of(context).textTheme.bodyMedium?.color)),
+        Text(label, style: TextStyle(fontFamily: 'Inter', fontSize: 12, color: Theme.of(context).textTheme.bodyMedium?.color)),
         const SizedBox(height: 4),
         TextFormField(
           controller: controller,

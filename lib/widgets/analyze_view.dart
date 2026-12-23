@@ -1,6 +1,5 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:calorize/data/models/food_log.dart';
 
 class AnalyzeView extends StatefulWidget {
@@ -67,7 +66,7 @@ class _AnalyzeViewState extends State<AnalyzeView> {
     } catch (e) {
       if (mounted) {
         setState(() {
-          _errorText = e.toString();
+          _errorText = e.toString().replaceFirst('Exception: ', '');
         });
       }
     }
@@ -107,7 +106,8 @@ class _AnalyzeViewState extends State<AnalyzeView> {
                 maxLines: 5,
                 decoration: InputDecoration(
                   hintText: 'e.g. Lunch at a cafe, homemade pasta with pesto',
-                  hintStyle: GoogleFonts.inter(
+                  hintStyle: TextStyle(
+                    fontFamily: 'Inter',
                     color: colorScheme.onSurfaceVariant.withValues(alpha: 0.5),
                   ),
                   border: OutlineInputBorder(
@@ -127,7 +127,8 @@ class _AnalyzeViewState extends State<AnalyzeView> {
                     ),
                   ),
                 ),
-                style: GoogleFonts.inter(
+                style: TextStyle(
+                  fontFamily: 'Inter',
                   color: colorScheme.onSurface,
                 ),
               )
@@ -138,7 +139,8 @@ class _AnalyzeViewState extends State<AnalyzeView> {
                 children: [
                   Text(
                     'Context:',
-                    style: GoogleFonts.inter(
+                    style: TextStyle(
+                      fontFamily: 'Inter',
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
                       color: colorScheme.onSurfaceVariant,
@@ -156,7 +158,8 @@ class _AnalyzeViewState extends State<AnalyzeView> {
                       _contextController.text.isEmpty
                           ? 'No context provided'
                           : _contextController.text,
-                      style: GoogleFonts.inter(
+                      style: TextStyle(
+                        fontFamily: 'Inter',
                         fontSize: 14,
                         color: colorScheme.onSurfaceVariant,
                         fontStyle: _contextController.text.isEmpty
@@ -180,7 +183,8 @@ class _AnalyzeViewState extends State<AnalyzeView> {
               Text(
                 _statusText,
                 textAlign: TextAlign.center,
-                style: GoogleFonts.inter(
+                style: TextStyle(
+                  fontFamily: 'Inter',
                   fontSize: 14,
                   color: colorScheme.onSurfaceVariant,
                   height: 1.4,
@@ -199,8 +203,9 @@ class _AnalyzeViewState extends State<AnalyzeView> {
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Text(
-                  _parseErrorMessage(_errorText!),
-                  style: GoogleFonts.inter(
+                  _errorText!,
+                  style: TextStyle(
+                    fontFamily: 'Inter',
                     fontSize: 13,
                     color: colorScheme.onErrorContainer,
                     height: 1.4,
@@ -226,7 +231,8 @@ class _AnalyzeViewState extends State<AnalyzeView> {
                       : _handleCancel,
                   child: Text(
                     _errorText != null ? 'Back' : 'Cancel',
-                    style: GoogleFonts.inter(
+                    style: TextStyle(
+                      fontFamily: 'Inter',
                       color: colorScheme.onSurfaceVariant,
                     ),
                   ),
@@ -237,7 +243,8 @@ class _AnalyzeViewState extends State<AnalyzeView> {
                     onPressed: _startAnalysis,
                     child: Text(
                       'Analyze',
-                      style: GoogleFonts.inter(
+                      style: TextStyle(
+                        fontFamily: 'Inter',
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -247,7 +254,8 @@ class _AnalyzeViewState extends State<AnalyzeView> {
                     onPressed: _startAnalysis,
                     child: Text(
                       'Try Again',
-                      style: GoogleFonts.inter(
+                      style: TextStyle(
+                        fontFamily: 'Inter',
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -258,49 +266,5 @@ class _AnalyzeViewState extends State<AnalyzeView> {
         ),
       ),
     );
-  }
-
-  String _parseErrorMessage(String raw) {
-    if (raw.contains('No AI providers')) {
-      return 'No AI providers configured. Add one in Settings.';
-    }
-
-    // Multi-provider aggregated errors
-    if (raw.contains('All AI providers failed')) {
-      final lines = raw.split('\n');
-      final individual = lines.where((l) => l.contains(': Exception:')).toList();
-      if (individual.isNotEmpty) {
-        final last = individual.last;
-        if (last.contains('API error: 401') || last.contains('API error: 403')) {
-          return 'One or more AI providers failed due to authentication. Check your API keys.';
-        }
-        if (last.contains('API error: 429')) {
-          return 'One or more AI providers hit rate limits. Try again later.';
-        }
-        if (last.contains('Connection refused') || last.contains('SocketException')) {
-          return 'Could not connect to one or more AI providers. Check your internet connection.';
-        }
-      }
-      return 'All AI providers failed to analyze the image. Verify your API keys and try again.';
-    }
-
-    // Single-provider errors
-    if (raw.contains('API error: 401') || raw.contains('API error: 403')) {
-      return 'Authentication failed. Check your API key.';
-    }
-    if (raw.contains('API error: 429')) {
-      return 'Rate limit exceeded. Please try again later.';
-    }
-    if (RegExp(r'API error: 5\d{2}').hasMatch(raw)) {
-      return 'The AI provider server returned an error. Try again.';
-    }
-    if (raw.contains('Connection refused') || raw.contains('SocketException')) {
-      return 'Could not connect to the AI provider. Check your internet connection.';
-    }
-    final cleaned = raw.replaceAll('Exception: ', '');
-    if (cleaned.length > 120) {
-      return 'An unexpected error occurred. Please try again.';
-    }
-    return cleaned;
   }
 }

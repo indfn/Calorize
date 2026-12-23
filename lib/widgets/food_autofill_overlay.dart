@@ -1,73 +1,62 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:isar/isar.dart';
 import 'package:calorize/data/models/food_log.dart';
 
 class FoodAutofillOverlay extends StatelessWidget {
   final List<FoodLog> suggestions;
   final ValueChanged<FoodLog> onSelected;
 
-  const FoodAutofillOverlay({
-    super.key,
-    required this.suggestions,
-    required this.onSelected,
-  });
+  const FoodAutofillOverlay({super.key, required this.suggestions, required this.onSelected});
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Material(
-      elevation: 8,
-      borderRadius: BorderRadius.circular(12),
-      color: theme.colorScheme.surface,
-      surfaceTintColor: theme.colorScheme.surfaceTint,
-      clipBehavior: Clip.antiAlias,
-      child: SizedBox(
-        height: 200,
-        child: ListView.builder(
-          padding: EdgeInsets.zero,
-          itemCount: suggestions.length,
-          itemBuilder: (context, index) {
-            final log = suggestions[index];
-            return Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (index > 0)
-                  Divider(height: 1, color: theme.dividerColor.withAlpha(60)),
-                InkWell(
-                  onTap: () => onSelected(log),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                    child: SizedBox(
-                      width: double.infinity,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                        Text(
-                          log.foodName,
+    final muted = theme.colorScheme.onSurfaceVariant;
+    return Container(
+      margin: const EdgeInsets.only(top: 6),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: const [BoxShadow(color: Color(0x1F000000), blurRadius: 24, offset: Offset(0, 8))],
+      ),
+      child: Material(
+        color: theme.colorScheme.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(16),
+        clipBehavior: Clip.antiAlias,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxHeight: 232),
+          child: ListView.builder(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            shrinkWrap: true,
+            itemCount: suggestions.length,
+            itemBuilder: (context, index) {
+              final food = suggestions[index];
+              final brand = food.brandName ?? '';
+              // Planned meals have not been saved to the diary yet.
+              final isPlanned = food.id == Isar.autoIncrement;
+              return InkWell(
+                onTap: () => onSelected(food),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  child: Row(
+                    spacing: 12,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          brand.isEmpty ? food.foodName : '${food.foodName}, $brand',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w600),
+                          style: theme.textTheme.bodyLarge,
                         ),
-                        if (log.brandName != null && log.brandName!.isNotEmpty)
-                          Text(
-                            log.brandName!,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: GoogleFonts.inter(fontSize: 12, color: theme.textTheme.bodySmall?.color),
-                          ),
-                        const SizedBox(height: 4),
-                        Text(
-                          'P: ${log.macros.protein?.toStringAsFixed(1) ?? '0.0'}g  \u2022  C: ${log.macros.carbs?.toStringAsFixed(1) ?? '0.0'}g  \u2022  F: ${log.macros.fat?.toStringAsFixed(1) ?? '0.0'}g',
-                          style: GoogleFonts.inter(fontSize: 11, color: theme.textTheme.bodySmall?.color?.withAlpha(170)),
-                        ),
-                      ],
-                    ),
+                      ),
+                      if (isPlanned)
+                        Icon(Icons.calendar_today_outlined, size: 16, color: muted, semanticLabel: 'Planned'),
+                      Text('${food.calories}', style: theme.textTheme.bodyMedium?.copyWith(color: muted)),
+                    ],
                   ),
                 ),
-              ),
-            ],
-          );
-        },
+              );
+            },
+          ),
         ),
       ),
     );

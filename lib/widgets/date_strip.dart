@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 
@@ -78,7 +77,8 @@ class _DateStripState extends State<DateStrip> {
                   children: [
                     Text(
                       DateFormat('E').format(date), // Mon, Tue...
-                      style: GoogleFonts.inter(
+                      style: TextStyle(
+                        fontFamily: 'Inter',
                         fontSize: 12,
                         fontWeight: FontWeight.w500,
                         color: isToday 
@@ -102,7 +102,8 @@ class _DateStripState extends State<DateStrip> {
                         ? const Icon(Icons.check, size: 16, color: Colors.white)
                         : Text(
                             date.day.toString(),
-                            style: GoogleFonts.inter(
+                            style: TextStyle(
+                              fontFamily: 'Inter',
                               fontSize: 14,
                               fontWeight: FontWeight.w600,
                               color: isToday 

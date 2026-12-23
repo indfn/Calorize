@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:calorize/widgets/stat_card.dart';
 import 'package:calorize/data/models/user_profile.dart';
 import 'package:calorize/data/models/food_log.dart';
@@ -276,7 +275,8 @@ class _DashboardCarouselState extends State<DashboardCarousel> {
               children: [
                 Text(
                   isRolloverEnabled ? 'Adjusted Daily Goal:' : 'Daily Goal:',
-                  style: GoogleFonts.inter(
+                  style: TextStyle(
+                    fontFamily: 'Inter',
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
                     color: Theme.of(context).textTheme.bodyMedium?.color,
@@ -287,7 +287,8 @@ class _DashboardCarouselState extends State<DashboardCarousel> {
                   fit: BoxFit.scaleDown,
                   child: Text(
                     adjustedGoal.toString(),
-                    style: GoogleFonts.inter(
+                    style: TextStyle(
+                      fontFamily: 'Inter',
                       fontSize: 42,
                       fontWeight: FontWeight.w800,
                       color: Theme.of(context).textTheme.bodyLarge?.color,
@@ -298,7 +299,8 @@ class _DashboardCarouselState extends State<DashboardCarousel> {
                 const SizedBox(height: 4),
                 Text(
                   '${(adjustedGoal - totalCalories) <= 0 ? 0 : adjustedGoal - totalCalories} left',
-                  style: GoogleFonts.inter(
+                  style: TextStyle(
+                    fontFamily: 'Inter',
                     fontSize: 13,
                     fontWeight: FontWeight.w500,
                     color: Theme.of(context).textTheme.bodyMedium?.color,
@@ -308,7 +310,8 @@ class _DashboardCarouselState extends State<DashboardCarousel> {
                   const SizedBox(height: 2),
                   Text(
                     'Base goal: $baseGoal',
-                    style: GoogleFonts.inter(
+                    style: TextStyle(
+                      fontFamily: 'Inter',
                       fontSize: 11,
                       fontWeight: FontWeight.w400,
                       color: Theme.of(context).textTheme.bodySmall?.color,
@@ -353,7 +356,8 @@ class _DashboardCarouselState extends State<DashboardCarousel> {
               const SizedBox(height: 8),
               Text(
                 'Consumed:',
-                style: GoogleFonts.inter(
+                style: TextStyle(
+                  fontFamily: 'Inter',
                   fontSize: 10,
                   fontWeight: FontWeight.w500,
                   color: Theme.of(context).textTheme.bodyMedium?.color,
@@ -361,7 +365,8 @@ class _DashboardCarouselState extends State<DashboardCarousel> {
               ),
               Text(
                 '$totalCalories ($percentage%)',
-                style: GoogleFonts.inter(
+                style: TextStyle(
+                  fontFamily: 'Inter',
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
                   color: Theme.of(context).textTheme.bodyLarge?.color,
@@ -493,7 +498,8 @@ class _DashboardCarouselState extends State<DashboardCarousel> {
                                     children: [
                                       Text(
                                         'Health score',
-                                        style: GoogleFonts.inter(
+                                        style: TextStyle(
+                                          fontFamily: 'Inter',
                                           fontSize: 14,
                                           fontWeight: FontWeight.w700,
                                           color: Theme.of(context).textTheme.bodyLarge?.color,
@@ -508,7 +514,8 @@ class _DashboardCarouselState extends State<DashboardCarousel> {
                               const SizedBox(width: 4),
                               Text(
                                 '${_calculateHealthScore()}/10',
-                                style: GoogleFonts.inter(
+                                style: TextStyle(
+                                  fontFamily: 'Inter',
                                   fontSize: 14,
                                   fontWeight: FontWeight.w700,
                                   color: Theme.of(context).textTheme.bodyLarge?.color,
@@ -553,7 +560,8 @@ class _DashboardCarouselState extends State<DashboardCarousel> {
                           fit: BoxFit.scaleDown,
                           child: Text(
                             'Weeks remaining',
-                            style: GoogleFonts.inter(
+                            style: TextStyle(
+                              fontFamily: 'Inter',
                               fontSize: 14,
                               fontWeight: FontWeight.w700,
                               color: Theme.of(context).textTheme.bodyLarge?.color,
@@ -565,7 +573,8 @@ class _DashboardCarouselState extends State<DashboardCarousel> {
                           fit: BoxFit.scaleDown,
                           child: Text(
                             _calculateWeeksRemaining(),
-                            style: GoogleFonts.inter(
+                            style: TextStyle(
+                              fontFamily: 'Inter',
                               fontSize: 24,
                               fontWeight: FontWeight.w700,
                               color: Theme.of(context).textTheme.bodyLarge?.color,
