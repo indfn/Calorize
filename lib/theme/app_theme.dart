@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 /// One colour per macro, used everywhere macros appear.
 abstract final class MacroColors {
@@ -12,6 +13,20 @@ const _sheetShape = RoundedRectangleBorder(
 );
 
 class AppTheme {
+  /// Clear system bars, so the app shows behind them, with icons that stand out on [background].
+  static SystemUiOverlayStyle systemBars(Brightness background) {
+    final icons = background == Brightness.dark ? Brightness.light : Brightness.dark;
+    return SystemUiOverlayStyle(
+      statusBarColor: Colors.transparent,
+      statusBarBrightness: background,
+      statusBarIconBrightness: icons,
+      systemNavigationBarColor: Colors.transparent,
+      systemNavigationBarDividerColor: Colors.transparent,
+      systemNavigationBarIconBrightness: icons,
+      systemNavigationBarContrastEnforced: false,
+    );
+  }
+
   static final ThemeData lightTheme = ThemeData(
     useMaterial3: true,
     brightness: Brightness.light,

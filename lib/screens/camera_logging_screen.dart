@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:calorize/services/food_sourcing_service.dart';
+import 'package:calorize/theme/app_theme.dart';
 import 'package:calorize/widgets/food_edit_sheet.dart';
 import 'package:calorize/widgets/analyze_view.dart';
 
@@ -162,81 +163,84 @@ class _CameraLoggingScreenState extends State<CameraLoggingScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.black,
-      body: Stack(
-        children: [
-          // Barcode Scanner Layer
-          MobileScanner(
-            controller: _scannerController,
-            onDetect: _onBarcodeDetect,
-            overlayBuilder: (context, constraints) {
-              return const CustomPaint(size: Size.infinite, painter: _ViewfinderPainter());
-            },
-          ),
+      body: AnnotatedRegion<SystemUiOverlayStyle>(
+        value: AppTheme.systemBars(Brightness.dark),
+        child: Stack(
+          children: [
+            // Barcode Scanner Layer
+            MobileScanner(
+              controller: _scannerController,
+              onDetect: _onBarcodeDetect,
+              overlayBuilder: (context, constraints) {
+                return const CustomPaint(size: Size.infinite, painter: _ViewfinderPainter());
+              },
+            ),
 
-          // Top Controls
-          SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.all(16.0),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  IconButton(
-                    icon: const Icon(Icons.close, color: Colors.white, size: 30),
-                    onPressed: () => Navigator.pop(context),
-                  ),
-                  IconButton(
-                    icon: Icon(
-                      _isFlashOn ? Icons.flash_on : Icons.flash_off,
-                      color: Colors.white,
-                      size: 30,
+            // Top Controls
+            SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.all(16.0),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    IconButton(
+                      icon: const Icon(Icons.close, color: Colors.white, size: 30),
+                      onPressed: () => Navigator.pop(context),
                     ),
-                    onPressed: _toggleFlash,
-                  ),
-                ],
+                    IconButton(
+                      icon: Icon(
+                        _isFlashOn ? Icons.flash_on : Icons.flash_off,
+                        color: Colors.white,
+                        size: 30,
+                      ),
+                      onPressed: _toggleFlash,
+                    ),
+                  ],
+                ),
               ),
             ),
-          ),
 
-          // Bottom Controls / Status
-          Align(
-            alignment: Alignment.bottomCenter,
-            child: Container(
-              color: Colors.black.withValues(alpha: 0.6),
-              padding: EdgeInsets.only(bottom: bottomObstruction(context) + 32, top: 16),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Center(
-                    child: Text(
-                      'Point at a barcode',
-                      style: TextStyle(
-                        fontFamily: 'Inter',
-                        color: Colors.white70,
-                        fontSize: 16,
-                        fontWeight: FontWeight.w500,
+            // Bottom Controls / Status
+            Align(
+              alignment: Alignment.bottomCenter,
+              child: Container(
+                color: Colors.black.withValues(alpha: 0.6),
+                padding: EdgeInsets.only(bottom: bottomObstruction(context) + 32, top: 16),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Center(
+                      child: Text(
+                        'Point at a barcode',
+                        style: TextStyle(
+                          fontFamily: 'Inter',
+                          color: Colors.white70,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w500,
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 16),
-                  // Gallery Option
-                  IconButton(
-                    icon: const Icon(Icons.photo_library, color: Colors.white, size: 32),
-                    onPressed: () => _captureAndAnalyze(fromGallery: true),
-                  ),
-                ],
+                    const SizedBox(height: 16),
+                    // Gallery Option
+                    IconButton(
+                      icon: const Icon(Icons.photo_library, color: Colors.white, size: 32),
+                      onPressed: () => _captureAndAnalyze(fromGallery: true),
+                    ),
+                  ],
+                ),
               ),
             ),
-          ),
           
-          // Processing Indicator
-          if (_isProcessing)
-            Container(
-              color: Colors.black54,
-              child: const Center(
-                child: CircularProgressIndicator(color: Colors.white),
+            // Processing Indicator
+            if (_isProcessing)
+              Container(
+                color: Colors.black54,
+                child: const Center(
+                  child: CircularProgressIndicator(color: Colors.white),
+                ),
               ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }

@@ -2,7 +2,7 @@ name: calorize
 description: "Calorize - Calorie Tracker"
 publish_to: 'none'
 
-version: 2.3.1+4
+version: 2.3.2+5
 
 environment:
   sdk: ^3.10.1

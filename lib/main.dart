@@ -22,6 +22,9 @@ void main() async {
   OpenFoodAPIConfiguration.userAgent = UserAgent(name: 'calorize', url: '');
   OpenFoodAPIConfiguration.globalCountry = OpenFoodFactsCountry.USA;
 
+  // Android 15 and later always do this. Older versions need asking.
+  SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+
   await DatabaseService().init();
   LicenseRegistry.addLicense(() async* {
     yield LicenseEntryWithLineBreaks(['Inter'], await rootBundle.loadString('assets/fonts/OFL.txt'));
@@ -135,6 +138,10 @@ class _MyAppState extends State<MyApp> {
             theme: AppTheme.lightTheme,
             darkTheme: AppTheme.darkTheme,
             themeMode: themeProvider.themeMode,
+            builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
+              value: AppTheme.systemBars(Theme.of(context).brightness),
+              child: child!,
+            ),
             home: widget.showOnboarding ? const GetStartedScreen() : const HomeScreen(),
           );
         },
