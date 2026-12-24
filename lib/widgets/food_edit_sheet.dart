@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:calorize/widgets/section_card.dart';
 import 'package:calorize/data/models/food_log.dart';
 import 'package:calorize/services/database_service.dart';
 import 'package:calorize/widgets/food_name_field.dart';
@@ -156,8 +157,6 @@ class _FoodEditSheetState extends State<FoodEditSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
-    final bottomNav = bottomInset > 0 ? 0.0 : MediaQuery.of(context).viewPadding.bottom;
     return Container(
       decoration: BoxDecoration(
         color: Theme.of(context).cardTheme.color,
@@ -167,7 +166,7 @@ class _FoodEditSheetState extends State<FoodEditSheet> {
         left: 24,
         right: 24,
         top: 24,
-        bottom: bottomInset + bottomNav + 24,
+        bottom: bottomObstruction(context) + 24,
       ),
       child: Form(
         key: _formKey,

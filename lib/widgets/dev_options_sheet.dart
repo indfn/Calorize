@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:calorize/widgets/section_card.dart';
 import 'package:calorize/services/database_service.dart';
 import 'package:calorize/services/notification_service.dart';
 
@@ -29,7 +30,7 @@ class _DevOptionsSheetState extends State<_DevOptionsSheet> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 12, 24, 24),
+      padding: EdgeInsets.fromLTRB(24, 12, 24, bottomObstruction(context) + 24),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,

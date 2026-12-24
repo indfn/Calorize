@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:calorize/widgets/section_card.dart';
 import 'package:flutter/services.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:image_picker/image_picker.dart';
@@ -201,7 +202,7 @@ class _CameraLoggingScreenState extends State<CameraLoggingScreen> {
             alignment: Alignment.bottomCenter,
             child: Container(
               color: Colors.black.withValues(alpha: 0.6),
-              padding: const EdgeInsets.only(bottom: 32, top: 16),
+              padding: EdgeInsets.only(bottom: bottomObstruction(context) + 32, top: 16),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [

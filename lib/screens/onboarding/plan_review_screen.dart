@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:calorize/widgets/section_card.dart';
 import 'package:calorize/services/database_service.dart';
 import 'package:calorize/data/models/user_profile.dart';
 import 'package:calorize/data/models/ai_provider.dart';
@@ -98,7 +99,7 @@ class PlanReviewScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Your Plan')),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(24.0),
+        padding: EdgeInsets.fromLTRB(24, 24, 24, bottomObstruction(context) + 24),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [

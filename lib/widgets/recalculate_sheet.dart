@@ -124,7 +124,7 @@ class _RecalculateSheetState extends State<RecalculateSheet> {
     final goal = _split.toGoal(widget.calories);
 
     return SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(20, 0, 20, MediaQuery.viewPaddingOf(context).bottom + 20),
+      padding: EdgeInsets.fromLTRB(20, 0, 20, bottomObstruction(context) + 20),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,

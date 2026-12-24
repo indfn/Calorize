@@ -162,7 +162,7 @@ class _AiProviderFormState extends State<AiProviderForm> {
 
     return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(
-        20, 0, 20, MediaQuery.viewInsetsOf(context).bottom + MediaQuery.viewPaddingOf(context).bottom + 20,
+        20, 0, 20, bottomObstruction(context) + 20,
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,

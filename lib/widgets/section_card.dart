@@ -1,4 +1,10 @@
+import 'dart:math';
 import 'package:flutter/material.dart';
+
+/// Space the keyboard or Android's navigation buttons cover at the bottom.
+/// The keyboard covers the buttons too, so the two are not added together.
+double bottomObstruction(BuildContext context) =>
+    max(MediaQuery.viewInsetsOf(context).bottom, MediaQuery.viewPaddingOf(context).bottom);
 
 /// A titled group of rows, the building block of the settings-style screens.
 class SectionCard extends StatelessWidget {

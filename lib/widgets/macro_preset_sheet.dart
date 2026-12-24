@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:calorize/utils/macro_calculator.dart';
+import 'package:calorize/widgets/section_card.dart';
 
 Future<List<Map<String, dynamic>>> loadCustomMacroPresets() async {
   final saved = (await SharedPreferences.getInstance()).getString('custom_macro_presets');
@@ -160,17 +161,8 @@ class _PresetSheetState extends State<MacroPresetSheet> {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: EdgeInsets.only(
-        left: 20,
-        right: 20,
-        top: 20,
-        bottom: MediaQuery.of(context).padding.bottom + 20,
-      ),
-      decoration: BoxDecoration(
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-        color: Theme.of(context).colorScheme.surface,
-      ),
+    return SingleChildScrollView(
+      padding: EdgeInsets.fromLTRB(20, 20, 20, bottomObstruction(context) + 20),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -236,46 +228,46 @@ class _PresetSheetState extends State<MacroPresetSheet> {
               ),
             )
           else
-            Flexible(
-              child: ListView.builder(
-                shrinkWrap: true,
-                itemCount: _customPresets.length,
-                itemBuilder: (context, idx) {
-                  final preset = _customPresets[idx];
-                  final name = preset['name'] ?? 'Custom';
-                  final calories = preset['calories'] ?? 2000;
-                  final p = (preset['proteinPercentage'] ?? 27.0).round();
-                  final c = (preset['carbsPercentage'] ?? 49.0).round();
-                  final f = (preset['fatPercentage'] ?? 24.0).round();
-                  return ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(name),
-                    subtitle: Text('$calories kcal (P $p% | C $c% | F $f%)'),
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        IconButton(
-                          icon: const Icon(Icons.edit, size: 20),
-                          onPressed: () => _renamePreset(idx),
-                        ),
-                        IconButton(
-                          icon: const Icon(Icons.delete, size: 20, color: Colors.red),
-                          onPressed: () => _deletePreset(idx),
-                        ),
-                      ],
-                    ),
-                    onTap: () {
-                      widget.onPresetSelected(
-                        calories,
-                        (preset['proteinPercentage'] ?? 27.0).toDouble(),
-                        (preset['carbsPercentage'] ?? 49.0).toDouble(),
-                        (preset['fatPercentage'] ?? 24.0).toDouble(),
-                      );
-                      Navigator.pop(context);
-                    },
-                  );
-                },
-              ),
+            ListView.builder(
+              shrinkWrap: true,
+              padding: EdgeInsets.zero,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: _customPresets.length,
+              itemBuilder: (context, idx) {
+                final preset = _customPresets[idx];
+                final name = preset['name'] ?? 'Custom';
+                final calories = preset['calories'] ?? 2000;
+                final p = (preset['proteinPercentage'] ?? 27.0).round();
+                final c = (preset['carbsPercentage'] ?? 49.0).round();
+                final f = (preset['fatPercentage'] ?? 24.0).round();
+                return ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(name),
+                  subtitle: Text('$calories kcal (P $p% | C $c% | F $f%)'),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        icon: const Icon(Icons.edit, size: 20),
+                        onPressed: () => _renamePreset(idx),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.delete, size: 20, color: Colors.red),
+                        onPressed: () => _deletePreset(idx),
+                      ),
+                    ],
+                  ),
+                  onTap: () {
+                    widget.onPresetSelected(
+                      calories,
+                      (preset['proteinPercentage'] ?? 27.0).toDouble(),
+                      (preset['carbsPercentage'] ?? 49.0).toDouble(),
+                      (preset['fatPercentage'] ?? 24.0).toDouble(),
+                    );
+                    Navigator.pop(context);
+                  },
+                );
+              },
             ),
         ],
       ),

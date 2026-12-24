@@ -120,13 +120,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       builder: (ctx) {
         final s = Theme.of(ctx).colorScheme;
         return SafeArea(
-          child: Padding(
+          child: SingleChildScrollView(
             padding: const EdgeInsets.all(24),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -214,8 +215,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     child: const Text('Close'),
                   ),
                 ),
-                const SizedBox(height: 8),
-                SizedBox(height: MediaQuery.of(ctx).padding.bottom + 16),
               ],
             ),
           ),
